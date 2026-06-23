@@ -309,7 +309,7 @@ for (i in eval_vars_cont) {
     drop_na() %>%
     ggplot(aes(x = dataset, y = value, fill = dataset))+
     geom_violin(position = dodge)+
-    geom_boxplot(width=.1, outlier.colour=NA, position = dodge) + 
+    geom_boxplot(width=.1, outlier.shape=NA, position = dodge) + 
     labs(title = glue::glue('{year_input} {cur_zone_zero}: Variation in {var_in} by dataset')) + 
     xlab(var_in) + 
     theme_bw()

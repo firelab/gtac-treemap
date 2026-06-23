@@ -5,7 +5,7 @@ library(tidyverse)
 
 # Set Inputs
 # --------------------------------------------------#
-home_dir <- "//166.2.126.25/TreeMap/"
+home_dir <- "//afssxgtacnas104/TreeMap/"
 year <- 2023
 study_area <- "CONUS"
 project_name <- glue::glue("{year}_Production_rerun_final_zone_imputations")

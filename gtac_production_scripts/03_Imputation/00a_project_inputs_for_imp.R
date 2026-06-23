@@ -3,7 +3,7 @@
 
 # Written by: Lila Leatherman (lila.leatherman@usda.gov)
 
-# Last updated: 3/15/26
+# Last updated: 6/8/26
 
 ###########################################################################
 # Set inputs
@@ -12,7 +12,7 @@
 year <- year_input
 
 #project_name <- glue::glue("{year}_Production")
-project_name <- glue::glue("{year}_Production_rerun_w2022model_take2_optimized")
+project_name <- glue::glue("{year}_Production_rerun_w2022model_z34")
 
 # name for products - includes params here if desired
 #e.g., #output_name <- "2016_GTAC_LCMSDist"
@@ -29,6 +29,7 @@ ref_data_version <- "v2022"
 # model version name might be different than project name; eg might not have "_newXtable" suffix
 #model_version <- project_name
 #model_version_name <- project_name
+model_year <- 2022
 model_version <- "2022_Production_newXtable"
 model_version_name <- "2022_Production"
 
@@ -85,11 +86,11 @@ source(lib_path)
 coords_path <- glue::glue("{FIA_dir}/06_Coordinates/select_TREEMAP2022_2send/select_TREEMAP2022_2send.csv")
 
 # Dir for X table - relative to home_dir
-xtable_dir <- glue::glue("{home_dir}/03_Outputs/06_Reference_Data/{ref_data_version}/01_X_tables_by_zone/{ref_data_version}/")
+xtable_dir <- glue::glue("{home_dir}/03_Outputs/06_Reference_Data/{ref_data_version}/01_X_tables_by_zone/")
 
 # Raster Attribute Table used in validation for attribute vars
-#rat_path <- glue::glue("{home_dir}01_Data/01_TreeMap2016_RDA/RDS-2021-0074_Data/Data/TreeMap2016.tif")
-rat_path <- glue::glue("{home_dir}03_Outputs/06_Reference_Data/v{year}/03_Raster_attributes/TM{year}_RAT_tmid.csv")
+#rat_path <- glue::glue("{home_dir}/01_Data/01_TreeMap2016_RDA/RDS-2021-0074_Data/Data/TreeMap2016.tif")
+rat_path <- glue::glue("{home_dir}/03_Outputs/06_Reference_Data/v{year}/03_Raster_attributes/TM{year}_RAT_tmid.csv")
 
 # path to zone metadata
 zone_metadata_path <- glue::glue('{home_dir}/01_Data/02_Landfire/metadata/LF_zones_all_byStudyArea.csv')
@@ -113,6 +114,8 @@ terra::terraOptions(memfrac = 0.8)
 # data directory - where source data are located
 data_dir <- glue::glue("{home_dir}/01_Data/")
 
+project_dir <- glue::glue('{home_dir}/03_Outputs/07_Projects/{year}/{project_name}/')
+
 # set paths to landfire vector data
 lf_zones_path_CONUS <- glue::glue('{data_dir}/02_Landfire/LF_zones/Landfire_zones/refreshGeoAreas_041210.shp')
 lf_zones_path_AK <- glue::glue('{data_dir}/02_Landfire/LF_zones/Landfire_zones/alaska_mapzones.shp')
@@ -120,9 +123,9 @@ lf_zones_path_HI <- glue::glue('{data_dir}/02_Landfire/LF_zones/Landfire_zones/h
 
 
 # Directory where target rasters live
-target_dir <- glue::glue("{project_dir}------------/-0-5-_-Ta-r-g-e-t-_-R-a-s-t-e-r-s-/5{target_data_version}/maske4d4/4"4)4
-4
-4#4 4D4i4r4ec4-50tory where disturbance layers live 
+target_dir <- glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/masked/")
+
+# Directory where disturbance layers live 
 dist_raster_dir <- target_dir 
 
 # Directory where EVT_GP remap table is located
@@ -159,8 +162,6 @@ default_crs <- eval(parse(text = default_crs_name))
 # Paths for exporting data
 #--------------------------------------#
 
-project_dir <- glue::glue('{home_dir}/03_Outputs/07_Projects/{year}/{project_name}/')
-
 # set path to save output rasters
 # this directory will be created if it does not already exist
 raw_outputs_dir <- glue::glue("{project_dir}/01_Raw_model_outputs/")
@@ -171,6 +172,34 @@ assembled_dir <- glue::glue("{project_dir}/02_Assembled_model_outputs/")
 # Evaluation dir
 eval_dir <- glue::glue("{project_dir}/03_Evaluation/")
 
+if(!dir.exists(raw_outputs_dir)) {
+  dir.create(raw_outputs_dir, recursive = TRUE)
+}
+if(!dir.exists(assembled_dir)) {
+  dir.create(assembled_dir, recursive = TRUE)
+}
+if(!dir.exists(eval_dir)) {
+  dir.create(eval_dir, recursive = TRUE)
+}
+
+# Preflight checks for critical input paths.
+required_input_paths <- c(
+  xtable_dir = xtable_dir,
+  rat_path = rat_path,
+  zone_metadata_path = zone_metadata_path,
+  target_dir = target_dir
+)
+
+missing_input_paths <- names(required_input_paths)[!file.exists(required_input_paths)]
+if (length(missing_input_paths) > 0) {
+  missing_detail <- paste0(
+    missing_input_paths,
+    "=",
+    unname(required_input_paths[missing_input_paths]),
+    collapse = " | "
+  )
+  stop(glue::glue("Missing required input path(s): {missing_detail}"))
+}
 
 # Make RDS of input parameters used
 #---------------------------------------------------------#

@@ -82,8 +82,12 @@ if (!is.na(aoi_path)) {
 message("assembling imputed tiles")
 
 # list tiles from path
+if(exists("k")) 
+{
 tile_list <- list.files(path = tile_dir, pattern = glue::glue("*k{k}.tif$"), recursive = TRUE, full.names = TRUE)
-
+} else {
+  tile_list <- list.files(path = tile_dir, pattern = glue::glue("*.tif$"), recursive = TRUE, full.names = TRUE)
+}
 # filter to tiles of interest - match tile name
 tile_list <- tile_list[str_detect(tile_list, tile_name)]
 

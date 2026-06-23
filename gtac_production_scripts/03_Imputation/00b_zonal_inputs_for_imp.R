@@ -112,7 +112,15 @@ assembled_dir = glue::glue("{assembled_dir}/{cur_zone_zero}")
 eval_dir <- glue::glue("{eval_dir}{cur_zone_zero}")
 
 tile_dir <- glue::glue("{raw_outputs_dir}raster/tiles/")
-model_dir <- glue::glue("{home_dir}03_Outputs/07_Projects/{model_version}/01_Raw_model_outputs/{cur_zone_zero}/model")
+
+# Model artifacts now live under year/project folders.
+model_year <- substr(model_version, 1, 4)
+if (!grepl("^[0-9]{4}$", model_year)) {
+  stop(glue::glue("model_version must start with a 4-digit year, got: {model_version}"))
+}
+
+model_project_dir <- glue::glue("{home_dir}03_Outputs/07_Projects/{model_year}/{model_version}")
+model_dir <- glue::glue("{model_project_dir}/01_Raw_model_outputs/{cur_zone_zero}/model")
 
 evt_gp_remap_table_path = glue::glue("{evt_gp_remap_table_dir}/{cur_zone_zero}/evt_gp_remap_table.csv")
 params_dir = glue::glue("{raw_outputs_dir}/params/")
@@ -129,8 +137,8 @@ if(is.na(model_path)) {
   
 
 # path to save and load x and y tables used in model
-xtable_path_model <- glue::glue("{home_dir}03_Outputs/07_Projects/{model_version}/01_Raw_model_outputs/{cur_zone_zero}/xytables/{cur_zone_zero}_{model_version_name}_Xdf_bin.csv")
-ytable_path_model <- glue::glue("{home_dir}03_Outputs/07_Projects/{model_version}/01_Raw_model_outputs/{cur_zone_zero}/xytables/{cur_zone_zero}_{model_version_name}_Ydf_bin.csv")
+xtable_path_model <- glue::glue("{model_project_dir}/01_Raw_model_outputs/{cur_zone_zero}/xytables/{cur_zone_zero}_{model_version_name}_Xdf_bin.csv")
+ytable_path_model <- glue::glue("{model_project_dir}/01_Raw_model_outputs/{cur_zone_zero}/xytables/{cur_zone_zero}_{model_version_name}_Ydf_bin.csv")
 
 # Create all directories
 # ----------------------------------#

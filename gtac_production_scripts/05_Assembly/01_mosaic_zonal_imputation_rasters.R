@@ -5,15 +5,18 @@ library(glue)
 # Set Inputs
 # --------------------------------------------------#
 
-home_dir <- "//166.2.126.25/TreeMap/"
+home_dir <- "\\\\afssxgtacnas104\\TreeMap\\"
 year <- 2023
 study_area <- "CONUS"
 project_name <- glue::glue("{year}_Production_rerun_final_zone_imputations")
-fallback_project_name <- glue::glue("{year}_Production")
+fallback_project_names <- c(glue::glue("{year}_Production"), glue::glue("{year}_Production_rerun_w2022model_z34"))
 
 #set path to assembled rasters
 assembled_dir <- glue::glue("{home_dir}03_Outputs/07_Projects/{year}/{project_name}/02_Assembled_model_outputs/")
-fallback_assembled_dir <- glue::glue("{home_dir}03_Outputs/07_Projects/{fallback_project_name}/02_Assembled_model_outputs/")
+fallback_assembled_dirs <- glue::glue("{home_dir}03_Outputs/07_Projects/{year}/{fallback_project_names}/02_Assembled_model_outputs/")
+
+# setting to use fallbacks or no
+use_fallbacks <- FALSE # set to TRUE to allow fallback rasters to be used when no primary raster is available for a zone, FALSE to only use primary rasters and mark zones with no valid primary raster as missing
 
 # set paths to where output data will live
 mosaic_dir <- glue::glue("{home_dir}03_Outputs/07_Projects/{year}/{project_name}/04_Mosaic_assembled_model_outputs")
@@ -32,9 +35,23 @@ zones_list <- c(seq(from = 1, to = 10, by = 1),
                98, 99)
 
 # Make folder for mosaicked model outputs
-dir.create(mosaic_dir, recursive = TRUE, showWarnings = FALSE)
+if(!dir.exists(mosaic_dir)) {
+  dir.create(mosaic_dir, recursive = TRUE) }
 
-output_file_pattern <- "(Production(_final)?_Imputation|z[0-9]{1,2}_[0-9]{4}_Production_rerun_w2022model_hybrid_imputation)(\\.tif)?$"
+# set general pattern to find imputation rasters - this will be used to search for rasters in both primary and fallback directories, but can be overridden by zone in the zone_overrides table below
+output_file_pattern <- ".*_[Ii]mputation\\.tif$"
+
+# make a df of specific rasters to be used for specific zones - overrides the more general search
+zone_overrides <- data.frame(
+    zone = c("z08", "z34", "z37"),
+    override_file = c(
+        glue::glue("{assembled_dir}z08/z08_2023_Production_rerun_w2022model_hybrid_imputation.tif"),
+        glue::glue("{assembled_dir}z34/01_Imputation/z34_2023_Production_rerun_w2022model_z34_Imputation.tif"),
+        glue::glue("{assembled_dir}z37/01_Imputation/z37_2023_Production_Imputation.tif")
+    ),
+    stringsAsFactors = FALSE
+)
+
 
 # Write helper functions
 #-----------------------------------------------#
@@ -66,8 +83,25 @@ find_imputation_rasters <- function(directory, pattern) {
                ignore.case = TRUE)
 }
 
-select_zone_raster <- function(zone_num, primary_rasters, fallback_rasters) {
+select_zone_raster <- function(zone_num, primary_rasters, fallback_rasters, overrides, use_fallbacks = FALSE) {
     zone_id <- sprintf("z%02d", zone_num)
+    
+    # Check overrides first
+    if (!is.null(overrides) && zone_id %in% overrides$zone) {
+        override_path <- overrides$override_file[overrides$zone == zone_id]
+        if (raster_is_readable(override_path)) {
+            message(glue::glue("Zone {zone_id}: using override raster: {override_path}"))
+            return(data.frame(
+                zone = zone_id,
+                source = "override",
+                selected_file = override_path,
+                stringsAsFactors = FALSE
+            ))
+        } else {
+            warning(glue::glue("Zone {zone_id}: override raster {override_path} is unreadable. Falling back to search."))
+        }
+    }
+
     zone_pattern <- glue::glue("z0*{zone_num}([^0-9]|$)")
 
     zone_primary <- primary_rasters[grepl(zone_pattern, basename(primary_rasters), ignore.case = TRUE, perl = TRUE)]
@@ -90,8 +124,8 @@ select_zone_raster <- function(zone_num, primary_rasters, fallback_rasters) {
         }
     }
 
-    # Only use fallback rasters if no readable primary raster exists for this zone.
-    if (is.na(selected_path) && length(zone_fallback) > 0) {
+    # Only use fallback rasters if no readable primary raster exists for this zone and use_fallbacks is TRUE.
+    if (is.na(selected_path) && length(zone_fallback) > 0 && use_fallbacks) {
         for (fp in zone_fallback) {
             if (raster_is_readable(fp)) {
                 selected_path <- fp
@@ -110,8 +144,8 @@ select_zone_raster <- function(zone_num, primary_rasters, fallback_rasters) {
     )
 }
 
-build_zone_selection_table <- function(zones, primary_rasters, fallback_rasters) {
-    selections <- lapply(zones, function(z) select_zone_raster(z, primary_rasters, fallback_rasters))
+build_zone_selection_table <- function(zones, primary_rasters, fallback_rasters, overrides = NULL, use_fallbacks = FALSE) {
+    selections <- lapply(zones, function(z) select_zone_raster(z, primary_rasters, fallback_rasters, overrides, use_fallbacks))
     do.call(rbind, selections)
 }
 
@@ -120,17 +154,17 @@ build_zone_selection_table <- function(zones, primary_rasters, fallback_rasters)
 
 # Direct to all zonal imputation rasters
 imputation_rasters <- find_imputation_rasters(assembled_dir, output_file_pattern)
-fallback_rasters <- find_imputation_rasters(fallback_assembled_dir, output_file_pattern)
+fallback_rasters <- unlist(lapply(fallback_assembled_dirs, function(dir) find_imputation_rasters(dir, output_file_pattern)))
 
 if (length(imputation_rasters) == 0) {
     message(glue::glue("No primary imputation rasters found under: {assembled_dir}. Will attempt fallback rasters by zone."))
 }
 
 if (length(imputation_rasters) == 0 && length(fallback_rasters) == 0) {
-    stop(glue::glue("No imputation rasters found under either {assembled_dir} or {fallback_assembled_dir}"))
+    stop(glue::glue("No imputation rasters found under either {assembled_dir} or {paste(fallback_assembled_dirs, collapse = ', ')}. Cannot proceed with mosaic assembly."))
 }
 
-zone_selection_table <- build_zone_selection_table(zones_list, imputation_rasters, fallback_rasters)
+zone_selection_table <- build_zone_selection_table(zones_list, imputation_rasters, fallback_rasters, zone_overrides, use_fallbacks)
 
 message("Zone-to-file selection table:")
 print(zone_selection_table, row.names = FALSE, right = FALSE)
@@ -153,6 +187,10 @@ message(glue::glue("Successfully validated {length(valid_imputation_rasters)} im
 # Build and export mosaic
 #-----------------------------------------------#
 message("Proceeding with mosaic creation...")
+
+# Write out zone selection table for reference
+write.csv(zone_selection_table, glue::glue("{mosaic_dir}/zone_raster_selection_table.csv"), row.names = FALSE)
+
 # Make a VRT and assemble a complete, mosaicked tif
 terra::vrt(valid_imputation_rasters, vrt_path, overwrite = TRUE)
 
@@ -163,6 +201,7 @@ writeRaster(imputation, tif_path, datatype = "INT4S", overwrite = TRUE,
             gdal=c("COMPRESS=LZW"))
 
 message("Mosaicked imputation raster saved to: ", tif_path)
+
 
 # Delete the VRT
 file.remove(vrt_path)

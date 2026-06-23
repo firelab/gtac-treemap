@@ -15,15 +15,17 @@ year_input <- 2023
 #                seq(from = 12, to = 66, by = 1),
 #                98, 99)
 
-# Which models differ in how unchanged px are treated between 2022 and 2023?
-rds_path <- "C:/Users/lleatherman/Desktop/zones_with_differing_models_2022_2023.rds"
+zones_list <- c(34)
 
-df <- readr::read_rds(rds_path)
-# remove zones that were previously ran in 2023 production
-zones_to_omit <- c(seq(1,8), 58)
-zones_list <- df
-zones_list <- zones_list[!zones_list %in% zones_to_omit]
-message(glue::glue("Zones to run: {paste(zones_list, collapse = ', ')}"))
+# # Which models differ in how unchanged px are treated between 2022 and 2023?
+# rds_path <- "C:/Users/lleatherman/Desktop/zones_with_differing_models_2022_2023.rds"
+
+# df <- readr::read_rds(rds_path)
+# # remove zones that were previously ran in 2023 production
+# zones_to_omit <- c(seq(1,8), 58)
+# zones_list <- df
+# zones_list <- zones_list[!zones_list %in% zones_to_omit]
+# message(glue::glue("Zones to run: {paste(zones_list, collapse = ', ')}"))
 
 ### Additional code for sub-setting zones list (for production)
 ## Filter out certain run zones (unordered list)
@@ -54,7 +56,7 @@ skip_Evaluation <- FALSE
 skip_ReportGen <- FALSE
 
 # Skip additional layer assembly - optional
-skip_Assembly <- TRUE
+skip_Assembly <- FALSE
 
 
 # Script inputs - changed less frequently 
@@ -72,14 +74,14 @@ runImputation_script <- glue::glue("{this_dir}/02_run_imputation.R")
 assembleImputation_script <- glue::glue("{this_dir}/03_assemble_imputation_rasters.R")
 
 # Evaluation scripts
-targetLayerComparison_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation/01_target_layer_comparison.R")
-OOBEvaluation_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation/02_oob_evaluation.R")
-CV_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation/03_cross_validation.R")
+targetLayerComparison_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation_zonal/01_target_layer_comparison.R")
+OOBEvaluation_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation_zonal/02_oob_evaluation.R")
+CV_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation_zonal/03_cross_validation.R")
 
-reportGenerator_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation/04a_run_zonal_report_modularPlotting.R")
+reportGenerator_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation_zonal/04a_run_zonal_report_modularPlotting.R")
 
 # Attribute layer assembly script
-assembleAttribute_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation/05_assemble_attribute_layers.R")
+assembleAttribute_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation_zonal/05_assemble_attribute_layers.R")
 
 
 ################################################################
