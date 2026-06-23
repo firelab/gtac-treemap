@@ -1,9 +1,9 @@
 '''
 Uploads TreeMap attributes to gcloud and manifests them as bands of a single Earth Engine image stored in an image collection.
  
-Run for each image you'd like in the image collection (e.g., once for CONUS image, once for ALASKA image).
+# Run for each image you'd like in the image collection (e.g., once for CONUS image, once for ALASKA image).
  
-YOU MUST SET THE START AND END DATE OF THE IMAGE COLLECTION IN EARTH ENGINE MANUALLY (THESE CAN BE SET IN THE SCRIPT FOR THE INDIVIDUAL IMAGES)
+# YOU MUST SET THE START AND END DATE OF THE IMAGE COLLECTION IN EARTH ENGINE MANUALLY (THESE CAN BE SET IN THE SCRIPT FOR THE INDIVIDUAL IMAGES)
 '''
 #%%
 import os, ee
@@ -31,6 +31,9 @@ name_format = f'TreeMap{year}_{study_area}_*.tif'
 # Google Cloud bucket to upload the attributes to and the project id
 gcs_bucket = f'gs://separated-attributes/2026_UPDATE/{year}'
 project_id = 'treemap-386222'
+
+# Set to True to allow overwriting existing files in GCS and assets
+replace_existing = True
 #%%
 # Earth Engine paths
     # The folder to save the image collection in
@@ -101,8 +104,6 @@ image_properties = {
     'system:time_start': ee.Date(f'{year}-01-01'),
     'system:time_end': ee.Date(f'{int(year)+1}-01-01')
 }
-
-
 
 #%%
 # For each image in the directory that matches the name format, add it to a dictionary and save its pyramiding policy, band name, and no data value
@@ -176,7 +177,7 @@ aml.create_image_collection(f'{gee_folder}/{gee_image_collection_name}', image_c
  
 # Upload each attribute raster as an image in gcs
 for image in image_dict.keys():
-    aml.uploadTifToGCS(image, gcs_bucket)
+    aml.uploadTifToGCS(image, gcs_bucket, overwrite=replace_existing)
     
 
 #%%
@@ -195,7 +196,7 @@ for image, info in image_dict.items():
 aml.ingestFromGCSImagesAsBands(
     image_dict.values(),
     f'{gee_folder}/{gee_image_collection_name}/{gee_image_name}',
-    overwrite=True,
+    overwrite=replace_existing,
     properties=image_properties
 )
 

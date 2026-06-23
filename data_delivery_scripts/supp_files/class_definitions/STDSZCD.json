@@ -1,0 +1,20 @@
+{
+    "class_names": [
+        "Large diameter",
+        "Medium diameter",
+        "Small diameter",
+        "Nonstocked"
+    ],
+    "class_palette": [
+        "38A800",
+        "FFFF00",
+        "FEBA12",
+        "C62363"
+    ],
+    "class_values": [
+        "1",
+        "2",
+        "3",
+        "5"
+    ]
+}

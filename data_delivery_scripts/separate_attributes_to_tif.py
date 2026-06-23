@@ -64,12 +64,12 @@ projectYear = 2023
 projectName = ""+str(projectYear)+"_Production_rerun_final_zone_imputations"
 
 # Specify chunk size, 29060 SHOULD run on machines with >= 32gb RAM depending on other RAM usage
-chunk_size = 48000 * 2
+chunk_size = 29060 * 3
 
 # Specify filepath to .tif (image), .dbf (attribute table)
-treeMapTif = rf"\\166.2.126.25\TreeMap\03_Outputs\07_Projects\{projectYear}\{projectName}\04_Mosaic_assembled_model_outputs\TreeMap{projectYear}_{projectArea}.tif"
-treeMapDbf = rf"\\166.2.126.25\TreeMap\03_Outputs\07_Projects\{projectYear}\{projectName}\04_Mosaic_assembled_model_outputs\TreeMap{projectYear}_{projectArea}.tif.vat.dbf"
-
+treeMapTif = rf"\\afssxgtacnas104\TreeMap\03_Outputs\07_Projects\{projectYear}\{projectName}\04_Mosaic_assembled_model_outputs\TreeMap{projectYear}_{projectArea}.tif"
+treeMapDbf = rf"\\afssxgtacnas104\TreeMap\03_Outputs\07_Projects\{projectYear}\{projectName}\04_Mosaic_assembled_model_outputs\TreeMap{projectYear}_{projectArea}.tif.vat.dbf"
+#treeMapDbf = rf"\\afssxgtacnas104\TreeMap\03_Outputs\07_Projects\2023\2023_Production_rerun_final_zone_imputations\04_Mosaic_assembled_model_outputs\TreeMap2023_CONUS.tif.vat.dbf"
 
 # Specify the character limit for column names in the DBF (DBFs typically have a 10 character limit, so CARBON_DOWN_DEAD would appear as CARBON_DOW in the DBF)
 dbfColumnCharLimit = 10
@@ -85,7 +85,7 @@ creation_options = ["COMPRESS=DEFLATE", "BIGTIFF=YES", "SPARSE_OK=TRUE"]
 data_gateway_link = 'https://data.fs.usda.gov/geodata/rastergateway/treemap/index.php'
 
 # Specify output folder - will be created if it doesn't already exist
-outputFolder = f"//166.2.126.25/TreeMap/08_Data_Delivery/01_Separated_Attribute_Rasters/{projectName}/"
+outputFolder = f"\\\\afssxgtacnas104\\TreeMap\\08_Data_Delivery\\01_Separated_Attribute_Rasters\\{projectName}\\"
 
 # Name of TreeMap ID column in Raster Attribute Table
 tmid_col_name = "TM_ID"
@@ -826,42 +826,43 @@ def create_attribute_table(col_name, file_path, vals):
     Args:
         col_name (str): Name of the attribute being processed (e.g. 'FLDSZCD').
         file_path (str): File path of the file.
+        vals (list): List of unique values in the raster.
         
     Returns:
         None.
     '''
 
     if col_name == 'FLDTYPCD' or col_name == 'FORTYPCD':
-        create_thematic_att_table(file_path, vals)
+        create_thematic_att_table(file_path, vals, col_name)
     elif col_name == 'FLDSZCD' or col_name == 'STDSZCD':
         create_ordinal_att_table(col_name, file_path, vals)
     else:
         print('Attribute table not applicable to ' + col_name)
 
 
-def create_thematic_att_table(file_path, vals):
+def create_thematic_att_table(file_path, vals, col_name):
     '''
     Creates a raster attribute table for the specified image.
     
     Args:
-        col_name (str): Name of the attribute being processed (e.g. 'FLDTYPCD').
         file_path (str): File path of the file.
+        vals (list): List of unique values in the raster.
+        col_name (str): Name of the attribute being processed (e.g. 'FLDTYPCD').
         
     Returns:
         None.
     '''
 
     # Path to the forest_type_palette_lookup JSON file in the repo
-        # This json consists of a list of codes, a list of names, and a list hex colors. Corresponding values from the codes, names, and colors lists share the same indicies.
-    palettes_file = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'gee_viz_setup_scripts', 'forest_type_palette_lookup_20250708.json')
+    palettes_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'supp_files', 'class_definitions', f'{col_name}.json')
         
     # Open the color maps JSON file
     with open(palettes_file) as json_file:
         lut = json.load(json_file)
         
-    codes = lut["code"]
-    names = lut["names"]
-    colors = lut["palette"]
+    codes = lut["class_values"]
+    names = lut["class_names"]
+    colors = lut["class_palette"]
   
     # Open the raster file for update
     image = gdal.Open(file_path, gdal.GA_Update)
@@ -917,26 +918,24 @@ def create_ordinal_att_table(col_name, file_path, vals):
     Args:
         col_name (str): Name of the attribute being processed (e.g. 'FLDSZCD').
         file_path (str): File path of the file.
+        vals (list): List of unique values in the raster.
         
     Returns:
         None.
     '''
 
     # Path to the palettes JSON file
-    palettes_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'supp_files', 'palettes.json')
+    palettes_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'supp_files', 'class_definitions', f'{col_name}.json')
     
-    # Extracting the label, theme and number for the color palette
-    label, theme, number = discrete_cols[col_name]
-
     # Open the color maps JSON file
     with open(palettes_file) as json_file:
-        color_maps = json.load(json_file)
+        lut = json.load(json_file)
 
-    # Retrieve the specific color map in hex format
-    color_map_hex = color_maps[label][theme][number]
+    codes = lut["class_values"]
+    colors = lut["class_palette"]
        	 
     # Convert each hex color code to its RGB equivalent
-    color_map_rgb = [hex_to_rgb(color) for color in color_map_hex]
+    color_map_rgb = [hex_to_rgb(color) for color in colors]
     
     # Open the raster file for update
     image = gdal.Open(file_path, gdal.GA_Update)

@@ -1,0 +1,26 @@
+{
+    "class_names": [
+        "Nonstocked",
+        "\u22644.9 inches (seedlings/saplings)",
+        "5.0-8.9 inches (softwoods)/ 5.0-10.9 inches (hardwoods)",
+        "9.0-19.9 inches (softwoods)/ 11.0-19.9 inches (hardwoods)",
+        "20.0-39.9 inches",
+        "40.0+ inches"
+    ],
+    "class_palette": [
+        "C62363",
+        "FEBA12",
+        "FFFF00",
+        "38A800",
+        "73DFFF",
+        "5C09FC"
+    ],
+    "class_values": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+    ]
+}
