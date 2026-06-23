@@ -1,0 +1,7 @@
+﻿Year of data,Year of production,Methods Version #,GEE Data Catalog Version #,Landfire version name,Landfire version number,FIADB version,Extent
+2009,?,1.0,NA,c2008,?,1.5.1,Western US
+2014,?,2.0,NA,c2014,?,1.7.0.01,CONUS
+2016,2020,2.1,2026-1,LF 2016,2.0.0,1.9,CONUS
+2020,2024,2.2,2026-1,LF 2020,2.2.0,1.9.1,CONUS
+2022,2024,2.2,2026-1,LF 2022,2.3.0,1.9.1,CONUS
+2023,2025,2.2,2026-1,LF 2023,2.4.0,1.9.1,CONUS

@@ -1,25 +1,17 @@
-
-local id = 'gtac-data-publish/TreeMap; 
+local id = 'projects/gtac-data-publish/assets/TreeMap/Product_Version/2026-1';
+local versions = import 'versions.libsonnet';
+local version_table = import 'templates/TreeMap_versions.libsonnet'; # UPDATE THIS FILE
+local subdir = 'gtac-data-publish';
 
 local ee_const = import 'earthengine_const.libsonnet';
 local ee = import 'earthengine.libsonnet';
-
 local spdx = import 'spdx.libsonnet';
-local units = import 'units.libsonnet';
+local version_config = versions(subdir, version_table, id);
+local version = version_config.version;
+
 local license = spdx.proprietary;
 
-local basename = 'catalog';
-local base_filename = basename + '.json';
-
-local base_url = ee_const.catalog_base + 'ee-pkurelab/';
-local parent_url = ee_const.catalog_base + 'catalog.json';
-local self_url = base_url + base_filename;
-
-
 {
-  'gee:user_uploaded': true,
-  'gee:status': 'incomplete',
-
   stac_version: ee_const.stac_version,
   type: ee_const.stac_type.collection,
   stac_extensions: [
@@ -29,14 +21,14 @@ local self_url = base_url + base_filename;
   ],
   id: id,
   title: 'USFS TreeMap',
-  version: '2023',
+  version: version,
   'gee:type': ee_const.gee_type.image_collection,
   description: |||
     This product provides detailed spatial information on forest characteristics
     including number of live and dead trees, biomass, and carbon across the entire 
-    forested extent of the United States.
+    forested extent of the Conterminous United States (CONUS) for the years 2016, 2020, 2022, and 2023. TreeMap data products use LandFire () data as key input layers and are constrained to year when Landfire data is available. TreeMap 2024 will be released in fall 2026.
 
-    TreeMap contains 22-band 30 x 30m resolution gridded map images per study area, 
+    TreeMap contains 22-band 30 x 30m resolution gridded map images for each year and study area, 
     of the forests of the United States, with each band representing an attribute 
     derived from select Forest Inventory Analysis (FIA) data (and one band 
     representing the TreeMap ID). Examples of attributes include forest type, canopy
@@ -45,7 +37,7 @@ local self_url = base_url + base_filename;
 
     TreeMap products are the output of a Random Forest machine learning algorithm
     that assigns the most similar FIA plot to each pixel of gridded LANDFIRE input 
-    data. The objective is to combine the complimentary strengths of 
+    data. The objective is to combine the complementary strengths of 
     detailed-but-spatially-sparse FIA data with less-detailed-but-spatially-
     comprehensive LANDFIRE data to produce better estimations of forest 
     characteristics at a variety of scales. 
@@ -62,7 +54,7 @@ local self_url = base_url + base_filename;
     for each tree and plot in the FIA DataMart, FIA's public repository of plot
     information (Forest Inventory Analysis 2022a).
 
-    The TreeMap dataset featured here were produced using the methods described in
+    The TreeMap datasets featured here were produced using the methods described in
     [Riley et al. (2022)](https://research.fs.usda.gov/treesearch/65597)
     but differ in that: 1) biophysical variables were derived by overlay of the plot
     coordinates with Daymet rasters and included average precipitation, average 
@@ -157,7 +149,7 @@ local self_url = base_url + base_filename;
     ee.host_provider(self_ee_catalog_url),
   ],
   extent: ee.extent(-128.97722, 22.76862, -65.25445, 51.64968,
-                    '2022-01-01T00:00:00Z', '2023-01-01T00:00:00Z'),
+                    '2020-01-01T00:00:00Z', '2023-12-31T00:00:00Z'),
   summaries: {
     'gee:schema': [
       {
@@ -1901,7 +1893,7 @@ local self_url = base_url + base_filename;
         name: 'TM_ID',
         description: |||
           Raw TreeMap identifier dataset values. This dataset is useful to see spatial 
-          groupings of individual modeled plot values.
+          groupings of individual modeled plot values. TM_ID mappings to FIA plot ids are different for each year of data, so don't use this attribute to compare across years. If using TM_ID to calculated addtional attributes from FIA data where FIA plot ids are required, use the Raster Attribute Table (RAT) supplied for the year of interest in the USFS Research Data Archive (RDA) or USFS Raster Data Gateway (RDG).
         |||,
         'gee:units': units.dimensionless,
         years: ['2020', '2022', '2023'],
@@ -1910,7 +1902,7 @@ local self_url = base_url + base_filename;
         name: 'Value',
         description: |||
           Raw TreeMap identifier dataset values. This dataset is useful to see spatial 
-          groupings of individual modeled plot values.
+          groupings of individual modeled plot values. Equivalent to TM_ID. See notes on TM_ID mappings to FIA plot ids.  
         |||,
         'gee:units': units.dimensionless,
         years: ['2016'],
@@ -2820,7 +2812,7 @@ local self_url = base_url + base_filename;
     presentation, or other research product please use the appropriate citation for 
     each year vintage (see citations section).
 
-    See the TreeMap Research Data Archive for additional information on
+    See TreeMap in the Research Data Archive for additional information on
       [TreeMap 2016](https://www.fs.usda.gov/rds/archive/catalog/RDS-2021-0074),  
       [TreeMap 2020](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0031),  
       [TreeMap 2022](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0032),  
@@ -2828,3 +2820,12 @@ local self_url = base_url + base_filename;
 
   |||,
 }
+
+local units = import 'units.libsonnet';
+local license = spdx.proprietary;
+
+local basename = 'catalog';
+local base_filename = basename + '.json';
+local base_url = ee_const.catalog_base + 'ee-pkurelab/';
+local parent_url = ee_const.catalog_base + 'catalog.json';
+local self_url = base_url + base_filename;
