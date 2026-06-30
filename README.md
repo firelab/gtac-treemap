@@ -8,6 +8,8 @@ TreeMap provides detailed spatial information on forest characteristics includin
 
 TreeMap contains 22-band 30 x 30m resolution gridded map images for each year and study area, with each band representing an attribute derived from select Forest Inventory Analysis (FIA) data and one band representing the TreeMap ID (TM_ID). TreeMap products are the output of a Random Forest machine learning algorithm that assigns the most similar FIA plot to each pixel of gridded LANDFIRE input data. The objective is to combine the complementary strengths of detailed-but-spatially-sparse FIA data with less-detailed-but-spatially-comprehensive LANDFIRE data to produce better estimations of forest characteristics at a variety of scales.
 
+
+
 ## Vintages and Versions
 
 The following TreeMap datasets are maintained or produced by this repository:
