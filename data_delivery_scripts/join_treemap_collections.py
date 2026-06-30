@@ -12,10 +12,13 @@ ee.Authenticate()
 ee.Initialize(project = ee_project)
 import geeViz
 from geeViz import assetManagerLib as aml
+import csv
 
+#%% Settings
 
 overwrite = True # Set to True to allow overwriting existing files in GEE and GCS
 export = True
+quiet = False # Set to True to suppress print statements
 
 # Set up the image collection and image names for each year
 source_folder = f'projects/treemap-386222/assets/2026_UPDATE'
@@ -25,13 +28,62 @@ destination_folder = f'projects/gtac-data-publish/assets/TreeMap/Product_Version
 destination_version_name = '2026-1'
 destination_asset_name = f'{destination_folder}{destination_version_name}'
 
-# get input image collections to load and join 
-metadata_dict = {
-    '2016': {'year': 2016, 'study_area': 'CONUS', 'treemap_ver': '2.1', 'landfire_ver': '2.0.0', 'landfire_ver_name': "LF_2016", 'fiadb_ver': '1.9', 'methods_publication': 'Riley et al. 2022'},
-    '2020': {'year': 2020, 'study_area': 'CONUS', 'treemap_ver': '2.2', 'landfire_ver': '2.2.0', 'landfire_ver_name': "LF_2020", 'fiadb_ver': '1.9.1', 'methods_publication': 'Riley et al. 2026'},
-    '2022': {'year': 2022, 'study_area': 'CONUS', 'treemap_ver': '2.2', 'landfire_ver': '2.3.0', 'landfire_ver_name': "LF_2022", 'fiadb_ver': '1.9.1', 'methods_publication': 'Riley et al. 2026'},
-    '2023': {'year': 2023, 'study_area': 'CONUS', 'treemap_ver': '2.2', 'landfire_ver': '2.4.0', 'landfire_ver_name': "LF_2023", 'fiadb_ver': '1.9.1', 'methods_publication': 'Riley et al. 2026'}
+# get metadata for each year from the CSV file
+metadata_version_csv_path = os.path.join(os.path.dirname(__file__), 'supp_files', 'treemap_versions.csv')
+
+# years of data: 
+years_list = ['2016', '2020', '2022', '2023']
+
+#%% Run
+#####################################################################
+
+# Create metadata dictionary for each year from the CSV file
+metadata_dict = {}
+# Define fields to extract and their target data types
+metadata_fields = {
+    'year': int, 
+    'year_released': int, 
+    'tm_methods_ver': str, # could also use float
+    'methods_publication': str, 
+    'tm_dataset_release': str, # could also use float
+    'tm_data_ver': str,  
+    'landfire_ver_name': str, 
+    'landfire_ver_num': str, 
+    'fiadb_ver': str, 
+    'study_area': str, 
+    'doi': str
 }
+
+# Build data dictionary from csv
+with open(metadata_version_csv_path, 'r', encoding='utf-8-sig') as f:
+    reader = csv.DictReader(f)
+    reader.fieldnames = [field.strip() for field in reader.fieldnames]
+    for row in reader:
+        year = row['year'].strip()
+        
+        # Build the dictionary for this year, using only the fields we care about
+        year_metadata = {}
+        for field, type_func in metadata_fields.items():
+            if field in row:
+                val = row[field].strip()
+                # Apply type casting if value is present and not 'NA'
+                if val and val.upper() != 'NA':
+                    try:
+                        year_metadata[field] = type_func(val)
+                    except ValueError:
+                        year_metadata[field] = val # fallback to string if casting fails
+                else:
+                    year_metadata[field] = val
+        
+        metadata_dict[year] = year_metadata
+
+# Inspect metadata_dict
+if not quiet:
+    print("Metadata dictionary for each year:")
+    for year, metadata in metadata_dict.items():
+        print(f"Year: {year}")
+        for key, value in metadata.items():
+            print(f"  {key}: {value}")
 
 #%%
 # Load data
@@ -74,13 +126,23 @@ for k, v in properties_to_set.items():
     else:
         props_to_upload[k] = str(v)
 
-tm_2016 = ee.ImageCollection(source_folder + '/2016/TreeMap2016').map(lambda img: img.set(metadata_dict['2016']).set(props_to_upload))
-tm_2020 = ee.ImageCollection(source_folder + '/2020/TreeMap2020').map(lambda img: img.set(metadata_dict['2020']).set(props_to_upload))
-tm_2022 = ee.ImageCollection(source_folder + '/2022/TreeMap2022').map(lambda img: img.set(metadata_dict['2022']).set(props_to_upload))
-tm_2023 = ee.ImageCollection(source_folder + '/2023/TreeMap2023').map(lambda img: img.set(metadata_dict['2023']).set(props_to_upload))
-
 # join into a single image collection with an image for each year
-joined_collection = ee.ImageCollection(tm_2016.merge(tm_2020).merge(tm_2022).merge(tm_2023))
+collections_to_merge = []
+for year in years_list:
+    # Use a default argument in the lambda so it captures the current value of year
+    col = ee.ImageCollection(f"{source_folder}/{year}/TreeMap{year}").map(
+        lambda img, y=year: img.set(metadata_dict[y]).set(props_to_upload)
+    )
+    collections_to_merge.append(col)
+
+if not collections_to_merge:
+    raise ValueError("No valid years found to merge.")
+
+joined_collection = collections_to_merge[0]
+for col in collections_to_merge[1:]:
+    joined_collection = joined_collection.merge(col)
+
+joined_collection = ee.ImageCollection(joined_collection)
 
 #%% # Set data types for each band to minimize storage space and ensure consistency across images
 def set_band_data_types(image):
@@ -95,12 +157,13 @@ def set_band_data_types(image):
 # Apply the data type settings to the joined collection
 joined_collection = joined_collection.map(set_band_data_types)
 
-#%%
-#inspect and create properties for joined collection
-# print(joined_collection.size().getInfo()) # should be 4
-# print(joined_collection.getInfo().get('properties')) # should show the collection-level properties
-# inspect properties of the first image 
-# print(joined_collection.first().getInfo().get('properties'))
+
+if not quiet: 
+    #inspect and create properties for joined collection
+    print(joined_collection.size().getInfo()) # should be 4
+    print(joined_collection.getInfo().get('properties')) # should show the collection-level properties
+    #inspect properties of the first image 
+    print(joined_collection.first().getInfo().get('properties'))
 
 #%%
 

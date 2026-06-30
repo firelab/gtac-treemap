@@ -1,7 +1,7 @@
-﻿Year of data,Year of production,Methods Version #,GEE Data Catalog Version #,Landfire version name,Landfire version number,FIADB version,Extent
-2009,?,1.0,NA,c2008,?,1.5.1,Western US
-2014,?,2.0,NA,c2014,?,1.7.0.01,CONUS
-2016,2020,2.1,2026-1,LF 2016,2.0.0,1.9,CONUS
-2020,2024,2.2,2026-1,LF 2020,2.2.0,1.9.1,CONUS
-2022,2024,2.2,2026-1,LF 2022,2.3.0,1.9.1,CONUS
-2023,2025,2.2,2026-1,LF 2023,2.4.0,1.9.1,CONUS
+﻿year,year_released,tm_methods_ver,methods_publication, tm_dataset_release,tm_data_ver,gee_cat_ver,landfire_ver_name,landfire_ver_num,fiadb_ver,study_area,doi
+2009,2018,1.0,"Riley et al. 2016", 1.0,2018-1.0-1.0,NA,LF2008,1.2.0,1.5.1,Western US,https://doi.org/10.2737/RDS-2018-0003
+2014,2019,2.0,"Riley et al. 2019", 1.0,2019-2.0-1.0,NA,LF2014,1.4.0,1.7.0.01,CONUS,https://doi.org/10.2737/RDS-2019-0026
+2016,2021,2.1,"Riley et al. 2021", 1.0,2021-2.1-1.0,2026-1,LF2016,2.0.0,1.9,CONUS,https://doi.org/10.2737/RDS-2021-0074
+2020,2025,2.2,"Riley et al. 2022", 1.0,2025-2.2-1.0,2026-1,LF2020,2.2.0,1.9.1,CONUS,https://doi.org/10.2737/RDS-2025-0031
+2022,2025,2.2,"Riley et al. 2022", 1.0,2025-2.2-1.0,2026-1,LF2022,2.3.0,1.9.1,CONUS,https://doi.org/10.2737/RDS-2025-0032
+2023,2026,2.2,"Riley et al. 2026 IN PREP", 1.0,2026-2.2-1.0,2026-1,LF2023,2.4.0,1.9.1,CONUS,NA
