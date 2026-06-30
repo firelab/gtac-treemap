@@ -26,12 +26,12 @@ local license = spdx.proprietary;
   description: |||
     This product provides detailed spatial information on forest characteristics
     including number of live and dead trees, biomass, and carbon across the entire 
-    forested extent of the Conterminous United States (CONUS) for the years 2016, 2020, 2022, and 2023. TreeMap data products use LandFire () data as key input layers and are constrained to year when Landfire data is available. TreeMap 2024 will be released in fall 2026.
-
-    TreeMap contains 22-band 30 x 30m resolution gridded map images for each year and study area, 
-    of the forests of the United States, with each band representing an attribute 
-    derived from select Forest Inventory Analysis (FIA) data (and one band 
-    representing the TreeMap ID). Examples of attributes include forest type, canopy
+    forested extent of the Conterminous United States (CONUS) for the years 2016, 2020, 2022, and 2023. TreeMap 2024 is projected to be released in fall 2026.
+    TreeMap data products use [LANDFIRE](https://www.landfire.gov/) data as key input layers and are constrained to years when LANDFIRE data is available. Visit the LANDFIRE site for more information on the LANDFIRE data products and their availability.
+    
+    For each year, TreeMap contains 22-band 30 x 30m resolution gridded map images of the forests of the United States, with each band representing an attribute 
+    derived from select Forest Inventory Analysis (FIA) data and one band 
+    representing the TreeMap ID. Examples of attributes include forest type, canopy
     cover percent, live tree stocking, live/dead tree biomass, and carbon in
     live/dead trees.
 
@@ -54,30 +54,34 @@ local license = spdx.proprietary;
     for each tree and plot in the FIA DataMart, FIA's public repository of plot
     information (Forest Inventory Analysis 2022a).
 
-    The TreeMap datasets featured here were produced using the methods described in
-    [Riley et al. (2022)](https://research.fs.usda.gov/treesearch/65597)
-    but differ in that: 1) biophysical variables were derived by overlay of the plot
-    coordinates with Daymet rasters and included average precipitation, average 
-    maximum temperature, average minimum temperature, average vapor pressure, 
-    average soil water equivalent, average vapor pressure deficit, average daily 
+    The TreeMap 2016 dataset was produced using the methods described in [Riley et al. (2022)](https://research.fs.usda.gov/treesearch/65597). The TreeMap 2020, 2022, and 2023 datasets
+    were produced using the methods described in Riley et al. (2026, in prep), which are similar to those used for TreeMap 2016, but differ in that: 1) biophysical variables were 
+    derived by overlay of the plot coordinates with Daymet rasters and included average 
+    precipitation, average maximum temperature, average minimum temperature, average vapor 
+    pressure, average soil water equivalent, average vapor pressure deficit, average daily 
     shortwave radiation; and 2) plots available for imputation in each LANDFIRE zone
     were limited to those plots with a tree species that were present either in the 
     plots found within the LANDFIRE zone, or in the zones immediately bordering it, 
     according to the FIA plots located within the zone. This reduced not only plots
-    with Existing Vegetation Type not present in the zone but also plots with trees
+    with Existing Vegetation Type (EVT) not present in the zone but also plots with trees
     outside of their observed range, an issue which affected a small number of 
     pixels in previous TreeMap versions.
 
-    The results showed good correspondence between the target LANDFIRE data and the 
+    The results for all years showed good correspondence between the target LANDFIRE data and the 
     imputed plot data. Values of overall within-class agreement for forest cover, 
     forest height, vegetation group, and disturbance code can be found in each 
     vintage's metadata in the USFS Research Data Archive and USFS Raster Data 
     Gateway along with the number of single-condition FIA plots available to Random 
     Forest, an the percentage utilized in the imputation to forested pixels.
 
-    
 
     **Additional Resources**
+
+    * See TreeMap in the Research Data Archive for additional information on
+      [TreeMap 2016](https://www.fs.usda.gov/rds/archive/catalog/RDS-2021-0074),  
+      [TreeMap 2020](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0031),  
+      [TreeMap 2022](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0032),  
+      [TreeMap 2023](https://www.fs.usda.gov/rds/archive/catalog/RDS-2026-XXXX).
 
     * See the [TreeMap 2016 Publication](https://www.fs.usda.gov/research/treesearch/65597)
       for more detailed information regarding methods and accuracy assessment.
@@ -92,22 +96,6 @@ local license = spdx.proprietary;
     * See the [FIA Database Manual version 9.4](https://research.fs.usda.gov/understory/forest-inventory-and-analysis-database-user-guide-nfi)
       for more detailed information on the attributes included in TreeMap.
 
-    * Visit the [TreeMap 2016 vintage in the Research Data Archive](https://www.fs.usda.gov/rds/archive/Catalog/RDS-2021-0074) 
-    to download the full dataset and access metadata and support documents for 
-    landscape conditions circa 2016.
-
-    * Visit the [TreeMap 2020 vintage in the Research Data Archive](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0031) 
-    to download the full dataset and access metadata and support documents for 
-    landscape conditions circa 2020.
-
-    * Visit the [TreeMap 2022 vintage in the Research Data Archive](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0032)
-    to download the full dataset and access metadata and support documents for 
-    landscape conditions circa 2022.
-
-    * Visit the [TreeMap 2023 vintage in the Research Data Archive](https://www.fs.usda.gov/rds/archive/catalog/RDS-2026-0000)
-    to download the full dataset and access metadata and support documents for 
-    landscape conditions circa 2023.
-    
     Contact sm.fs.treemaphelp@usda.gov with any questions or specific data requests.
 
 
@@ -1892,8 +1880,7 @@ local license = spdx.proprietary;
       {
         name: 'TM_ID',
         description: |||
-          Raw TreeMap identifier dataset values. This dataset is useful to see spatial 
-          groupings of individual modeled plot values. TM_ID mappings to FIA plot ids are different for each year of data, so don't use this attribute to compare across years. If using TM_ID to calculated addtional attributes from FIA data where FIA plot ids are required, use the Raster Attribute Table (RAT) supplied for the year of interest in the USFS Research Data Archive (RDA) or USFS Raster Data Gateway (RDG).
+          Raw TreeMap identifier dataset values. This dataset is useful to see spatial groupings of individual modeled plot values. TM_ID mappings to FIA plot ids are specific to each year of data. TM_ID attribute layers should not be compared directly across years. If using TM_ID to calculate additional attributes from FIA data, use the year-specific Raster Attribute Table (RAT) to map TM_ID to PLT_CN. The RAT is provided at the USFS Research Data Archive (RDA) and the USFS Raster Data Gateway.
         |||,
         'gee:units': units.dimensionless,
         years: ['2020', '2022', '2023'],
@@ -2792,6 +2779,12 @@ local license = spdx.proprietary;
         |||,
         doi:'10.1093/jofore/fvac022',
         },
+        {
+        citation: |||
+            Karin Riley, Rachel Houtman, Scott Zimmer, Lila Leatherman, Jamie Peeler, John Shaw, Isaac Grenfell, Maria Borja Arboleda, Abhinav Shrestha, Ian Housman, and Mark Finney. TreeMap 2020, 2022, and 2023: Improved species range mapping in a tree-level forest dataset for the conterminous United States. Earth Systems Science Data, in prep.
+        |||,
+        doi:'',
+        },
    ],
   'gee:terms_of_use': |||
     The USDA Forest Service makes no warranty, expressed or implied, including the 
@@ -2810,7 +2803,7 @@ local license = spdx.proprietary;
     These data were collected using funding from the U.S. Government and can be used 
     without additional permissions or fees. If you use these data in a publication, 
     presentation, or other research product please use the appropriate citation for 
-    each year vintage (see citations section).
+    each year vintage.
 
     See TreeMap in the Research Data Archive for additional information on
       [TreeMap 2016](https://www.fs.usda.gov/rds/archive/catalog/RDS-2021-0074),  
