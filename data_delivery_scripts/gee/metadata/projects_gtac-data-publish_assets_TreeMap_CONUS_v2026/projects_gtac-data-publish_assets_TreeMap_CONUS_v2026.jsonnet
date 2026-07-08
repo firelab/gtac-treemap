@@ -24,79 +24,85 @@ local license = spdx.proprietary;
   version: version,
   'gee:type': ee_const.gee_type.image_collection,
   description: |||
-    This product provides detailed spatial information on forest characteristics
-    including number of live and dead trees, biomass, and carbon across the entire 
-    forested extent of the Conterminous United States (CONUS) for the years 2016, 2020, 2022, and 2023. TreeMap 2024 is projected to be released in fall 2026.
-    TreeMap data products use [LANDFIRE](https://www.landfire.gov/) data as key input layers and are constrained to years when LANDFIRE data is available. Visit the LANDFIRE site for more information on the LANDFIRE data products and their availability.
+    TreeMap datasets provide detailed spatial information on forest characteristics 
+    across the entire forested extent of the Conterminous United States (CONUS) for 
+    the years 2016, 2020, 2022, and 2023. TreeMap 2014 is also available for CONUS but 
+    not included in this data archive. TreeMap 2024 is projected to be released in fall 2026. 
     
-    For each year, TreeMap contains 22-band 30 x 30m resolution gridded map images of the forests of the United States, with each band representing an attribute 
-    derived from select Forest Inventory Analysis (FIA) data and one band 
-    representing the TreeMap ID. Examples of attributes include forest type, canopy
-    cover percent, live tree stocking, live/dead tree biomass, and carbon in
-    live/dead trees.
-
-    TreeMap products are the output of a Random Forest machine learning algorithm
-    that assigns the most similar FIA plot to each pixel of gridded LANDFIRE input 
-    data. The objective is to combine the complementary strengths of 
-    detailed-but-spatially-sparse FIA data with less-detailed-but-spatially-
-    comprehensive LANDFIRE data to produce better estimations of forest 
-    characteristics at a variety of scales. 
+    For each year, TreeMap contains 22-band 30 x 30m resolution gridded map images of 
+    the forests of the United States, with each band representing an attribute derived 
+    from select Forest Inventory Analysis (FIA) data and one band representing the TreeMap ID 
+    (TM_ID). Some commonly used attributes have already been generated for users and are 
+    represented here, including forest type, canopy cover percent, live tree stocking, 
+    live/dead tree biomass, and carbon in live/dead trees. 
     
-    TreeMap is being used in both the private and public sectors for projects
-    including fuel treatment planning, snag hazard mapping, and estimation of
-    terrestrial carbon resources.
-
-    TreeMap is distinct from other imputed forest vegetation products in that it
-    provides an FIA plot identifier to each pixel, whereas other datasets provide
-    forest characteristics such as live basal area (e.g., Ohmann and Gregory 2002;
-    Pierce Jr et al. 2009; Wilson, Lister, and Riemann 2012). The FIA plot
-    identifier can be linked to the hundreds of variables and attributes recorded
-    for each tree and plot in the FIA DataMart, FIA's public repository of plot
-    information (Forest Inventory Analysis 2022a).
-
-    The TreeMap 2016 dataset was produced using the methods described in [Riley et al. (2022)](https://research.fs.usda.gov/treesearch/65597). The TreeMap 2020, 2022, and 2023 datasets
-    were produced using the methods described in Riley et al. (2026, in prep), which are similar to those used for TreeMap 2016, but differ in that: 1) biophysical variables were 
-    derived by overlay of the plot coordinates with Daymet rasters and included average 
-    precipitation, average maximum temperature, average minimum temperature, average vapor 
-    pressure, average soil water equivalent, average vapor pressure deficit, average daily 
-    shortwave radiation; and 2) plots available for imputation in each LANDFIRE zone
-    were limited to those plots with a tree species that were present either in the 
-    plots found within the LANDFIRE zone, or in the zones immediately bordering it, 
-    according to the FIA plots located within the zone. This reduced not only plots
-    with Existing Vegetation Type (EVT) not present in the zone but also plots with trees
-    outside of their observed range, an issue which affected a small number of 
-    pixels in previous TreeMap versions.
-
-    The results for all years showed good correspondence between the target LANDFIRE data and the 
-    imputed plot data. Values of overall within-class agreement for forest cover, 
-    forest height, vegetation group, and disturbance code can be found in each 
-    vintage's metadata in the USFS Research Data Archive and USFS Raster Data 
-    Gateway along with the number of single-condition FIA plots available to Random 
-    Forest, an the percentage utilized in the imputation to forested pixels.
-
-
+    TreeMap datasets use LANDFIRE (https://www.landfire.gov/) data as key input layers and 
+    are constrained to years when LANDFIRE data are available. TreeMap includes only pixels 
+    defined by LANDFIRE as at least 10% forest cover.
+    
+    TreeMap is produced using a Random Forest machine learning imputation algorithm that 
+    assigns the most similar FIA plot to each pixel of gridded LANDFIRE input data. The 
+    objective is to combine the complementary strengths of detailed-but-spatially-sparse 
+    FIA data with less-detailed-but-spatially-comprehensive LANDFIRE data to produce better 
+    estimates of forest characteristics at a variety of scales. 
+    
+    TreeMap is distinct from other imputed forest vegetation products in that it assigns an FIA 
+    plot identifier to each pixel, whereas other datasets use separate models for each individual 
+    forest characteristic such as live basal area (e.g., Ohmann and Gregory 2002; Pierce Jr et al. 
+    2009; Wilson, Lister, and Riemann 2012). The FIA plot identifier can be linked to the hundreds 
+    of variables and attributes recorded for each tree and plot in the FIA DataMart, FIA's public 
+    repository of plot information (Forest Inventory Analysis 2022a). While we provide 21 attribute 
+    rasters in this data package, users can generate other attributes by linking the TM_ID 
+    to the FIA plot control number (PLT_CN), which corresponds to a unique plot visit. For 
+    more information and a lookup table linking TM_ID to FIA PLT_CN, see the Forest Service 
+    Research Data Archive (DOIs given below in “Additional Resources” section).
+    
+    TreeMap is used in both the private and public sectors for projects including fuel 
+    treatment planning, snag hazard mapping, and estimation ofterrestrial carbon resources.
+    
+    The TreeMap 2016 dataset was produced using the methods described in Riley et al. (2022) 
+    (https://research.fs.usda.gov/treesearch/65597). The TreeMap 2020, 2022, and 2023 
+    datasets were produced using the methods described in Riley et al. (2026, In Prep), 
+    which are similar to those used for TreeMap 2016, but differ in that: 1) biophysical 
+    variables were derived by overlay of the plot coordinates with Daymet rasters rather 
+    than LANDFIRE biophysical variables and included average precipitation, average 
+    maximum temperature, average minimum temperature, average vapor pressure, average soil 
+    water equivalent, average vapor pressure deficit, average daily shortwave radiation; 
+    and 2) plots available for imputation in each LANDFIRE zone were limited to those plots 
+    with tree species that were present either in the FIA plots found within the LANDFIRE 
+    zone, or in the zones immediately bordering it. This reduced the number of plots with 
+    trees that were imputed outside of their observed range, an issue which affected a small 
+    number of pixels in previous TreeMap versions.
+    
+    The results for all years showed good correspondence between the target LANDFIRE data 
+    and the imputed plot data. Values of overall within-class agreement for forest cover, 
+    forest height, vegetation group, and disturbance code can be found in each vintage's 
+    metadata in the USFS Research Data Archive and USFS Raster Data Gateway, as well as in 
+    Riley et al (In Prep). 
+    
     **Additional Resources**
-
-    * See TreeMap in the Research Data Archive for additional information on
-      [TreeMap 2016](https://www.fs.usda.gov/rds/archive/catalog/RDS-2021-0074),  
-      [TreeMap 2020](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0031),  
-      [TreeMap 2022](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0032),  
-      [TreeMap 2023](https://www.fs.usda.gov/rds/archive/catalog/RDS-2026-XXXX).
-
-    * See the [TreeMap 2016 Publication](https://www.fs.usda.gov/research/treesearch/65597)
-      for more detailed information regarding methods and accuracy assessment.
-
+    
+    * See TreeMap in the Research Data Archive for CONUS-wide datasets, the TM_ID to FIA 
+    PLT_CN lookup table, plot-level tree data (the Tree Table), and additional information on
+    [TreeMap 2014](https://www.fs.usda.gov/rds/archive/catalog/RDS-2019-0026)
+    [TreeMap 2016](https://www.fs.usda.gov/rds/archive/catalog/RDS-2021-0074), 
+    [TreeMap 2020](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0031), 
+    [TreeMap 2022](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0032), 
+    [TreeMap 2023](https://www.fs.usda.gov/rds/archive/catalog/RDS-2026-XXXX).
+    
+    * See the [TreeMap 2016 Publication, Riley et al. 2022](https://www.fs.usda.gov/research/treesearch/65597)
+    for more detailed information regarding methods and accuracy assessment.
+    
     * The [TreeMap Data Explorer](https://apps.fs.usda.gov/lcms-viewer/treemap.html)
-      is a web-based application that provides users the ability to view and
-      download TreeMap attribute data.
-
-    * Visit the [TreeMap Raster Data Gateway](https://data.fs.usda.gov/geodata/rastergateway/treemap/)
-      for TreeMap attribute data downloads, metadata, and support documents.
-      
-    * See the [FIA Database Manual version 9.4](https://research.fs.usda.gov/understory/forest-inventory-and-analysis-database-user-guide-nfi)
-      for more detailed information on the attributes included in TreeMap.
-
+    is a web-based application that provides users with the ability to view and download 
+    TreeMap attribute data.
+    
+    * Visit the [TreeMap Raster Data Gateway](https://data.fs.usda.gov/geodata/rastergateway/treemap/) for TreeMap attribute data downloads, metadata, and support documents.
+    
+    * See the [FIA Database Manual version 9.4](https://research.fs.usda.gov/understory/forest-inventory-and-analysis-database-user-guide-nfi) for more detailed information on the attributes included in TreeMap.
+    
     Contact sm.fs.treemaphelp@usda.gov with any questions or specific data requests.
+
 
 
   |||,
@@ -143,7 +149,42 @@ local license = spdx.proprietary;
       {
         name: 'year',
         description: |||
-          Year of the product.
+          Year of the product data.
+        |||,
+        type: ee_const.var_type.integer,
+      },
+      {
+        name: 'year_released',
+        description: |||
+          Year the product data was released.
+        |||,
+        type: ee_const.var_type.integer,
+      },
+      {
+        name: 'tm_methods_ver',
+        description: |||
+          Version of the methods used to generate the product, corresponds to a unique publication. E.g., '2.1' 
+        |||,
+        type: ee_const.var_type.string,
+      },
+      {
+        name: 'methods_publication',
+        description: |||
+          Short citation for the publication associated with the methods version.
+        |||,
+        type: ee_const.var_type.string,
+      },
+      {
+        name: 'tm_dataset_release',
+        description: |||
+          Dataset release version - indicates the version of the annual dataset. Eg., '1.0'
+        |||,
+        type: ee_const.var_type.string,
+      },
+      {
+        name: 'tm_data_ver',
+        description: |||
+          Concatenated from publication year, methods version number, and dataset release number. E.g., "2025-2.0-1.0"
         |||,
         type: ee_const.var_type.string,
       },
@@ -155,26 +196,34 @@ local license = spdx.proprietary;
         type: ee_const.var_type.string,
       },
       {
-        name: 'landfire_ver',
+        name: 'landfire_ver_name',
         description: |||
-          Landfire version used as reference and target data for imputation.
+          Name used to refer to the version of Landfire data used as reference and target data for imputation, e.g., "LF2022"
         |||,
         type: ee_const.var_type.string,
       },
       {
-        name: 'spatial_res',
+        name: 'landfire_ver_num',
         description: |||
-          Spatial resolution.
+          Number used to refer to the version of Landfire data used as reference and target data for imputation, e.g., "2.3.0"
         |||,
         type: ee_const.var_type.string,
       },
       {
-        name: 'model_version',
+        name: 'fiadb_ver',
         description: |||
-          The version of the TreeMap model.
+          Version of Forest Inventory and Analysis Database used to generate the product, e.g., "1.9"
         |||,
         type: ee_const.var_type.string,
       },
+      {
+        name: 'doi',
+        description: |||
+          Link to the official data publication in the FS Research Data Archive.
+        |||,
+        type: ee_const.var_type.string,
+      },
+
     ],
     gsd: [30],
     'eo:bands': [

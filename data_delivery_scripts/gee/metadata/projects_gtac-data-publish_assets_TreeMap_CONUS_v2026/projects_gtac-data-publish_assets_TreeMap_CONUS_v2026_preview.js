@@ -1,6 +1,6 @@
 var year = '2023';
 
-var datasetPath = 'projects/treemap-386222/assets/Final_Outputs/' + year + '/TreeMap' + year;
+var datasetPath = 'projects/gtac-data-publish/TreeMap/Versions/2026-1';
 //var datasetPath = 'USFS/GTAC/TreeMap/v2023';
 
 var dataset = ee.ImageCollection(datasetPath);
