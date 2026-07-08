@@ -1,7 +1,6 @@
 var year = '2023';
 
 var datasetPath = 'projects/gtac-data-publish/TreeMap/Versions/2026-1';
-//var datasetPath = 'USFS/GTAC/TreeMap/v2023';
 
 var dataset = ee.ImageCollection(datasetPath);
 var image = dataset.filter(ee.Filter.eq('year', year))
@@ -33,7 +32,6 @@ var imageWithBackground = ee.ImageCollection([
   waterLandBackground, 
   RGBimage
 ]).mosaic();
-
 
 var lon = -115;
 var lat = 40;
