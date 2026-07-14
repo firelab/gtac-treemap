@@ -122,8 +122,6 @@ venv.bak/
 # Rope project settings
 .ropeproject
 
-
-
 # mkdocs documentation
 /site
 
@@ -139,4 +137,9 @@ dmypy.json
 *.Rhistory
 .Rhistory
 .Rapp.history
+
+# Private local files
 gtac_production_scripts/00_Library/setup_dirs.R
+.lintr
+.vscode/
+.venv/
