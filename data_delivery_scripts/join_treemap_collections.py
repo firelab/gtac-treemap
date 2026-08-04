@@ -28,14 +28,14 @@ destination_folder = f'projects/gtac-data-publish/assets/TreeMap/Product_Version
 destination_version_name = '2026-1'
 destination_asset_name = f'{destination_folder}{destination_version_name}'
 
-# get metadata for each year from the CSV file
-metadata_version_csv_path = os.path.join(os.path.dirname(__file__), 'supp_files', 'treemap_versions.csv')
-
 # years of data: 
 years_list = ['2016', '2020', '2022', '2023']
 
 #%% Run
 #####################################################################
+
+# get metadata for each year from the CSV file
+metadata_version_csv_path = os.path.join(os.path.dirname(__file__), 'supp_files', 'treemap_versions.csv')
 
 # Create metadata dictionary for each year from the CSV file
 metadata_dict = {}
@@ -59,13 +59,13 @@ with open(metadata_version_csv_path, 'r', encoding='utf-8-sig') as f:
     reader = csv.DictReader(f)
     reader.fieldnames = [field.strip() for field in reader.fieldnames]
     for row in reader:
-        year = row['year'].strip()
+        year = str(row['year']).strip() if row['year'] is not None else ""
         
         # Build the dictionary for this year, using only the fields we care about
         year_metadata = {}
         for field, type_func in metadata_fields.items():
             if field in row:
-                val = row[field].strip()
+                val = str(row[field]).strip() if row[field] is not None else ""
                 # Apply type casting if value is present and not 'NA'
                 if val and val.upper() != 'NA':
                     try:
@@ -120,11 +120,11 @@ props_to_upload = {}
 for k, v in properties_to_set.items():
     if v is None: continue
     if isinstance(v, (list, tuple)):
-        props_to_upload[k] = ','.join(map(str, v))
+        props_to_upload[k] = ','.join([str(x).replace(',', '') for x in v])
     elif isinstance(v, dict):
-        props_to_upload[k] = ','.join([str(kk) + ':' + str(vv) for kk, vv in v.items()])
+        props_to_upload[k] = ','.join([str(kk).replace(',', '') + ':' + str(vv).replace(',', '') for kk, vv in v.items()])
     else:
-        props_to_upload[k] = str(v)
+        props_to_upload[k] = str(v).replace(',', '')
 
 # join into a single image collection with an image for each year
 collections_to_merge = []
