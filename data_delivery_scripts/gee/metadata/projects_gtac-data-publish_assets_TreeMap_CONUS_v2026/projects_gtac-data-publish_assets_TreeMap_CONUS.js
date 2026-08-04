@@ -1,12 +1,10 @@
-//var dataset = ee.ImageCollection('projects/treemap-386222/assets/Final_Outputs/2022/TreeMap2023');
-var dataset = ee.ImageCollection('USFS/GTAC/TreeMap/v2023');
+var dataset = ee.ImageCollection('projects/gtac-data-publish/assets/TreeMap/Product_Version/2026-1');
 
-var TreeMap = dataset.filter('year == "2023"')
-                     .filter('study_area == "CONUS"') 
-                     .first();
+// Filter to the 2023 CONUS image and convert to a single image.
+var treemap = dataset.filter(ee.Filter.calendarRange(2023, 2023, 'year'))
+               .filter('study_area == "CONUS"').first();
 
 // 'Official' TreeMap visualization palettes
-
 var palettes = {
   bamako:     ['00404d','134b42','265737','3a652a','52741c','71870b','969206','c5ae32','e7cd68','ffe599'],
   lajolla:    ['ffffcc','fbec9a','f4cc68','eca855','e48751','d2624d','a54742','73382f','422818','1a1a01'],
@@ -21,9 +19,10 @@ var palettesR = {
 
 // Define each band's (attributes) visualization parameters
 var layers = [
-  {band: 'FLDSZCD',                                                               name: 'Field Stand-Size Class Code',                              shown: false},      
+        
   {band: 'FLDTYPCD',                                                              name: 'Field Forest Type Code',                                   shown: true},    
   {band: 'FORTYPCD',                                                              name: 'Algorithm Forest Type Code',                               shown: false},    
+  {band: 'FLDSZCD',                                                               name: 'Field Stand-Size Class Code',                              shown: false},
   {band: 'STDSZCD',                                                               name: 'Algorithm Stand-Size Class Code',                          shown: false},      
   {band: 'TM_ID',                                                                 name: 'TreeMap ID',                                               shown: false}, 
   {band: 'VOLCFNET_L',        min: 137, max: 5790,  palette: palettesR.imola_r,   name: 'Volume, Live (ft³/acre)',                                  shown: false},
@@ -49,19 +48,20 @@ var layers = [
 
 
 // Load all attributes to the map with their corresponding visualization parameters
-
 layers.forEach(function(layer){
-  var image = TreeMap.select(layer.band);
-  var vis = {};
+  var image = treemap.select(layer.band);
   if (layer.min === undefined) {
-    Map.addLayer(image.randomVisualizer(), {}, layer.band + ': ' + layer.name, layer.shown);
+    // For categorical bands like FORTYPCD, Earth Engine will automatically 
+    // use the default visualization (gee:classes colors) saved on the asset 
+    // when we pass an empty visParams object.
+    Map.addLayer(image, {}, layer.band + ': ' + layer.name, layer.shown);
   } else {
     Map.addLayer(image, {
-    min : layer.min,
-    max : layer.max,
-    palette : layer.palette
-  }, layer.band + ': ' + layer.name, layer.shown);
-}
+      min : layer.min,
+      max : layer.max,
+      palette : layer.palette
+    }, layer.band + ': ' + layer.name, layer.shown);
+  }
 });
 
 

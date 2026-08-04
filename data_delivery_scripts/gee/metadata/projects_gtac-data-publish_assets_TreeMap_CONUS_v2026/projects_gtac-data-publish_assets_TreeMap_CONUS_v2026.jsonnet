@@ -1,11 +1,12 @@
 local id = 'projects/gtac-data-publish/assets/TreeMap/Product_Version/2026-1';
 local versions = import 'versions.libsonnet';
-local version_table = import 'templates/TreeMap_versions.libsonnet'; # UPDATE THIS FILE
+local version_table = import 'templates/TreeMap_versions.libsonnet';
 local subdir = 'gtac-data-publish';
 
 local ee_const = import 'earthengine_const.libsonnet';
 local ee = import 'earthengine.libsonnet';
 local spdx = import 'spdx.libsonnet';
+local units = import 'units.libsonnet';
 local version_config = versions(subdir, version_table, id);
 local version = version_config.version;
 
@@ -71,8 +72,7 @@ local license = spdx.proprietary;
     and 2) plots available for imputation in each LANDFIRE zone were limited to those plots 
     with tree species that were present either in the FIA plots found within the LANDFIRE 
     zone, or in the zones immediately bordering it. This reduced the number of plots with 
-    trees that were imputed outside of their observed range, an issue which affected a small 
-    number of pixels in previous TreeMap versions.
+    trees that were imputed outside of their observed range, an issue which affected a small number of pixels in previous TreeMap versions.
     
     The results for all years showed good correspondence between the target LANDFIRE data 
     and the imputed plot data. Values of overall within-class agreement for forest cover, 
@@ -88,7 +88,7 @@ local license = spdx.proprietary;
     [TreeMap 2016](https://www.fs.usda.gov/rds/archive/catalog/RDS-2021-0074), 
     [TreeMap 2020](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0031), 
     [TreeMap 2022](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0032), 
-    [TreeMap 2023](https://www.fs.usda.gov/rds/archive/catalog/RDS-2026-XXXX).
+    [TreeMap 2023](https://www.fs.usda.gov/rds/archive/catalog/RDS-2026-0038).
     
     * See the [TreeMap 2016 Publication, Riley et al. 2022](https://www.fs.usda.gov/research/treesearch/65597)
     for more detailed information regarding methods and accuracy assessment.
@@ -107,7 +107,7 @@ local license = spdx.proprietary;
 
   |||,
   license: license.id,
-  links: ee.standardLinks(subdir, id) + [
+  links: ee.standardLinks(subdir, id) + version_config.version_links + [
     ee.link.license(
         'https://data.fs.usda.gov/geodata/rastergateway/treemap/'),
     {
@@ -140,7 +140,7 @@ local license = spdx.proprietary;
   ],
   providers: [
     ee.producer_provider('USDA Forest Service (USFS) Field Services and Innovation Center Geospatial Office (FSIC-GO)', 'https://data.fs.usda.gov/geodata/rastergateway/treemap/'),
-    ee.host_provider(self_ee_catalog_url),
+    ee.host_provider(version_config.ee_catalog_url),
   ],
   extent: ee.extent(-128.97722, 22.76862, -65.25445, 51.64968,
                     '2020-01-01T00:00:00Z', '2023-12-31T00:00:00Z'),
@@ -2858,16 +2858,7 @@ local license = spdx.proprietary;
       [TreeMap 2016](https://www.fs.usda.gov/rds/archive/catalog/RDS-2021-0074),  
       [TreeMap 2020](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0031),  
       [TreeMap 2022](https://www.fs.usda.gov/rds/archive/catalog/RDS-2025-0032),  
-      [TreeMap 2023](https://www.fs.usda.gov/rds/archive/catalog/RDS-2026-XXXX).
+      [TreeMap 2023](https://www.fs.usda.gov/rds/archive/catalog/RDS-2026-0038).
 
   |||,
 }
-
-local units = import 'units.libsonnet';
-local license = spdx.proprietary;
-
-local basename = 'catalog';
-local base_filename = basename + '.json';
-local base_url = ee_const.catalog_base + 'ee-pkurelab/';
-local parent_url = ee_const.catalog_base + 'catalog.json';
-local self_url = base_url + base_filename;

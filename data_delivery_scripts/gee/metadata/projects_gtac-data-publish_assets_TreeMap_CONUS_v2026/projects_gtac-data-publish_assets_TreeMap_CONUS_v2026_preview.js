@@ -1,53 +1,46 @@
-var year = '2023';
+// Load the TreeMap image collection.
+var dataset = ee.ImageCollection('projects/gtac-data-publish/assets/TreeMap/Product_Version/2026-1');
 
-var datasetPath = 'projects/gtac-data-publish/TreeMap/Versions/2026-1';
+// Filter to the 2023 CONUS image and convert to a single image.
+var treemap = dataset.filter(ee.Filter.calendarRange(2023, 2023, 'year'))
+               .filter('study_area == "CONUS"').first();
 
-var dataset = ee.ImageCollection(datasetPath);
-var image = dataset.filter(ee.Filter.eq('year', year))
-                    .filter('study_area == "CONUS"') 
-                    .select('FLDTYPCD')
-                    .first();
+// Select the TPA_LIVE band and apply the defined visualization.
+var palette_bamako = ['00404d','134b42','265737','3a652a','52741c','71870b','969206','c5ae32','e7cd68','ffe599'];
+var bamako_r = palette_bamako.slice().reverse();
+var tpaLive = treemap.select('TPA_LIVE');
+var image = tpaLive.visualize({
+  min: 252,
+  max: 1666,
+  palette: bamako_r
+});
 
-var image = image.randomVisualizer();
+// Center point used for map display and preview AOI.
+var lon = -110.4;
+var lat = 40.8;
 
-var RGBimage = ee.Image.cat(
-  image.select('viz-red').rename('vis-red'),
-  image.select('viz-green').rename('vis-green'),
-  image.select('viz-blue').rename('vis-blue')
-  );
+// Center the interactive map for quick inspection.
+Map.setCenter(lon, lat, 11);
 
-var RGBimage = RGBimage.toByte();
+// Create a simple land/water background from ETOPO bedrock elevation.
+var waterLand = ee.Image('NOAA/NGDC/ETOPO1').select('bedrock').gt(0);
+var backgroundPalette = ['cadetblue', 'whitesmoke'];
+var waterLandBackground = waterLand.visualize({palette: backgroundPalette});
 
-
-var waterLand = ee.Image('NOAA/NGDC/ETOPO1')
-  .select('bedrock')
-  .gt(0);
-
-var backgroundPalette = ['87adca', 'e8e2d5'];
-var waterLandBackground = waterLand.visualize({
-  palette: backgroundPalette});
-var waterLandBackground = waterLandBackground.toByte();
-
-var imageWithBackground = ee.ImageCollection([
-  waterLandBackground, 
-  RGBimage
-]).mosaic();
-
-var lon = -115;
-var lat = 40;
-Map.setCenter(lon, lat, 4);
-
-// Degrees in EPSG:3857
-var lonDelta = 10;
-var latDelta = 10;
+// Rectangle half-width/half-height in degrees around the center point.
+// Decrease these values to zoom in farther for the thumbnail export.
+var lonDelta = 1;
+var latDelta = 0.75;
 // Width and height of the thumbnail image.
-var pixels = 256;
+var pixels = 512;
 
+// Build the export/thumbnail region.
 var areaOfInterest = ee.Geometry.Rectangle(
     [lon - lonDelta, lat - latDelta, lon + lonDelta, lat + latDelta],
     null,
     false);
 
+// Thumbnail rendering parameters.
 var visParams = {
   dimensions: [pixels, pixels],
   region: areaOfInterest,
@@ -55,9 +48,12 @@ var visParams = {
   format: 'png',
 };
 
-Map.addLayer(imageWithBackground, null, 'TreeMap' + year + ' (FLDTYPCD) with background');
+// Mosaic the background under the TreeMap TPA_LIVE visualization.
+var imageWithBackground =
+    ee.ImageCollection([waterLandBackground, image]).mosaic();
 
-print(ui.Thumbnail({
-  image: imageWithBackground, 
-  params: visParams
-}));
+// Add composed layer to the map.
+Map.addLayer(imageWithBackground, null, 'TreeMap 2023 (TPA_LIVE) with background');
+
+// Print a thumbnail preview to the console.
+print(ui.Thumbnail({image: imageWithBackground, params: visParams}));
