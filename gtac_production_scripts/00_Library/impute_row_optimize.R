@@ -1,18 +1,19 @@
-library(docstring)
-
+#' Make imputation predictions for a raster row
+#'
+#' Uses a trained `yaImpute` model to generate imputed IDs for the valid cells
+#' in a single data frame row.
+#'
+#' @param dat Data frame. One row of a multi-layer raster, where each column
+#'   represents a raster layer.
+#' @param yai A model created by `yaImpute`.
+#' @param k Integer. Which nearest neighbor to use in imputation. Default is
+#'   `1`, matching the original `impute_row` behavior.
+#'
+#' @return Integer vector of imputed IDs in the same shape as the input row.
+#' @export
+#'
+#' @examples
 impute_row_optimize <- function(dat, yai, k=1) {
-
-  #' Function to make new imputation predictions given a data frame input
-  #' 
-  #' @param dat The data frame, for TreeMap, represents one row of a multi-layer raster
-  #' Where each column in the data frame represents all values in the row for a given layer of the raster. Each column represents a different layer. 
-  #' @param yai model created by the `yaImpute` function
-  #' @param test default FALSE. test = TRUE skips the imputation portion and returns a data frame of the input ids
-  #' @param k which nearest neighbor to use in imputation. Default is 1, which is the same as the original `impute_row` function. if k>1, the interior function will return a list of the k nearest neighbor ids, and the kth neighbor will be extracted and returned as the imputed id for the row.
-  #' @return data frame of imputed ids in the same shape and size as the input `dat`
-  #' @export
-  #'
-  #' @examples 
   require(yaImpute)
   require(dplyr)
   require(tidyverse)

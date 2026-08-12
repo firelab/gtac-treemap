@@ -7,82 +7,42 @@ gc()
 # Control script INPUTS
 #################################################################
 
-# Initialize projects (years) and zones
-year_input <- 2023
-
-# manually list zones
-# zones_list <- c(seq(from = 1, to = 10, by = 1), # all CONUS zones, skipping zone 11
-#                seq(from = 12, to = 66, by = 1),
-#                98, 99)
-
-zones_list <- c(34)
-
-# # Which models differ in how unchanged px are treated between 2022 and 2023?
-# rds_path <- "C:/Users/lleatherman/Desktop/zones_with_differing_models_2022_2023.rds"
-
-# df <- readr::read_rds(rds_path)
-# # remove zones that were previously ran in 2023 production
-# zones_to_omit <- c(seq(1,8), 58)
-# zones_list <- df
-# zones_list <- zones_list[!zones_list %in% zones_to_omit]
-# message(glue::glue("Zones to run: {paste(zones_list, collapse = ', ')}"))
-
-### Additional code for sub-setting zones list (for production)
-## Filter out certain run zones (unordered list)
-# zones_prev_ran <- c(1) # manually type zones previously ran
-# zones_list <- zones_list[-c(which(zones_list %in% zones_prev_ran))] # for sequential, zones_list[-c(zones_prev_ran)] works
-
-## Filter out zones before a certain zone (ordered)
-# zones_run_from <- 36 # RUN AFTER THIS ZONE (exclusive)
-# zones_list <- zones_list[-c(which(zones_list %in% c(1:zones_run_from)))]
-
-# Types of evaluation to run and prepare reports for 
-# Options: "model_eval", "TargetLayerComparison", "OOB_manual", "CV"
-eval_type_list <- c("TargetLayerComparison", "CV")
-
-# Export evaluation report stats (parameters, metrics, and accuracies) 
-exportEvalReportStats <- TRUE # TRUE or FALSE
-
-# SKIP MODEL BUILDING - if using an existing model version and just want to run imputation and/or evaluation
-skip_ModelBuild <- TRUE # TRUE or FALSE; if TRUE, will skip the model building step and will use an existing model version specified in `model_version` variable in `00a_project_inputs_for_imp.R`
-
-# RUN EVAL ONLY (skips imputation -- assumes already done)
-skip_Imputation <- FALSE
-
-# RUN EVAL REPORT GENERATION ONLY (skips evaluation script -- assumes eval RDS is already saved in zone folder)
-skip_Evaluation <- FALSE
-
-# Skip report generation
-skip_ReportGen <- FALSE
-
-# Skip additional layer assembly - optional
-skip_Assembly <- FALSE
-
-
-# Script inputs - changed less frequently 
-########################################################
-
-# Initialize paths to scripts
-this_dir <- this.path::this.dir()
-this_proj <- this.path::this.proj()
-
 # Imputation scripts
-project_inputScript <- glue::glue("{this_dir}/00a_project_inputs_for_imp.R")
-zone_inputScript <- glue::glue("{this_dir}/00b_zonal_inputs_for_imp.R")
-buildImputation_script <-  glue::glue("{this_dir}/01_build_imputation.R")
-runImputation_script <- glue::glue("{this_dir}/02_run_imputation.R")
-assembleImputation_script <- glue::glue("{this_dir}/03_assemble_imputation_rasters.R")
+config_script <- "gtac_production_scripts/03_Imputation/00_config.R"
+projectInput_script <- "gtac_production_scripts/03_Imputation/01_setup_project_env.R"
+zoneInput_script <- "gtac_production_scripts/03_Imputation/02_setup_zonal_env.R"
+buildImputation_script <- "gtac_production_scripts/03_Imputation/03_build_imputation.R"
+runImputation_script <- "gtac_production_scripts/03_Imputation/04_run_imputation.R"
+assembleImputation_script <- "gtac_production_scripts/03_Imputation/05_assemble_imputation_rasters.R"
+buildRasterAttr_script <- "gtac_production_scripts/03_Imputation/06_build_imputation_raster_attribute_tables.R"
 
 # Evaluation scripts
-targetLayerComparison_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation_zonal/01_target_layer_comparison.R")
-OOBEvaluation_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation_zonal/02_oob_evaluation.R")
-CV_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation_zonal/03_cross_validation.R")
-
-reportGenerator_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation_zonal/04a_run_zonal_report_modularPlotting.R")
+targetLayerComparison_script <- "gtac_production_scripts/04_Evaluation_zonal/01_target_layer_comparison.R"
+OOBEvaluation_script <- "gtac_production_scripts/04_Evaluation_zonal/02_oob_evaluation.R"
+CV_script <- "gtac_production_scripts/04_Evaluation_zonal/03_cross_validation.R"
+reportGenerator_script <- "gtac_production_scripts/04_Evaluation_zonal/04a_run_zonal_report_modularPlotting.R"
 
 # Attribute layer assembly script
-assembleAttribute_script <- glue::glue("{this_proj}/gtac_production_scripts/04_Evaluation_zonal/05_assemble_attribute_layers.R")
+assembleAttribute_script <- "gtac_production_scripts/04_Evaluation_zonal/05_assemble_attribute_layers.R"
 
+runner_script_paths <- list(
+  config_script = config_script,
+  projectInput_script = projectInput_script,
+  zoneInput_script = zoneInput_script,
+  buildImputation_script = buildImputation_script,
+  runImputation_script = runImputation_script,
+  assembleImputation_script = assembleImputation_script,
+  buildRasterAttr_script = buildRasterAttr_script,
+  targetLayerComparison_script = targetLayerComparison_script,
+  OOBEvaluation_script = OOBEvaluation_script,
+  CV_script = CV_script,
+  reportGenerator_script = reportGenerator_script,
+  assembleAttribute_script = assembleAttribute_script
+)
+
+restore_runner_script_paths <- function() {
+  list2env(runner_script_paths, envir = .GlobalEnv)
+}
 
 ################################################################
 # END USER INPUTS
@@ -91,34 +51,13 @@ assembleAttribute_script <- glue::glue("{this_proj}/gtac_production_scripts/04_E
 # Make sure required packages are installed
 #################################################################
 
-# packages required
-list.of.packages <- c("glue", "this.path", "rprojroot", "terra", "tidyverse", 
-                      "magrittr", "tictoc", "caret", "randomForest", 
-                      "Metrics", "foreach", "doParallel", "yaImpute",
-                      "docstring","stringr", "stringi", "devtools",
-                      "philentropy", "skimr", "foreign","doSNOW")
+# Only bootstrap packages needed before sourcing the config script.
+if (!requireNamespace("glue", quietly = TRUE)) {
+  install.packages("glue")
+}
 
-# #check for packages and install if needed
-new.packages <- tryCatch(
-  
-  # try to get list of packages installed
-  {suppressWarnings(list.of.packages[!(list.of.packages %in% installed.packages()[,"Package"])]) }, 
-  
-  error= function(cond) {
-    message("Can't access list of packages")
-    message("Here's the original error message:")
-    message(conditionMessage(cond))
-    
-    # return value in case of error:
-    NA
-  }
-  
-)
-
-if(length(new.packages) > 0) install.packages(new.packages)
-
-# remove unused objects
-rm(list.of.packages, new.packages)
+# Load pipeline configuration after minimal bootstrap dependencies are available
+source(config_script)
 
 ##############################################################################
 # Do the work
@@ -128,8 +67,8 @@ ptm_start <- Sys.time() # Processing time: Start
 
 message(paste0("Running imputation preparation for year: ", year_input))
 
-# PASS variables to `00a_project_inputs_for_imp.R` to SET project directory for each year
-source(project_inputScript) # calls TreeMap Library and installs any necessary packages
+# PASS variables to `01_setup_project_env.R` to SET project directory for each year
+source(projectInput_script) # calls TreeMap Library and installs any necessary packages
 
 # LOOP by zones 
 for (zone_input in zones_list){
@@ -141,10 +80,59 @@ for (zone_input in zones_list){
   ptm_zone_imp <- Sys.time()
   
   # load project inputs RDS
-  load(glue::glue('{this.path::this.dir()}/params/{project_name}_imputation_inputs.RDS'))
-  
-  # PASS variables to `00b_zone_inputs_imp.R` to SET variables by zone
-  source(zone_inputScript)
+  load(glue::glue('gtac_production_scripts/03_Imputation/params/{project_name}_imputation_inputs.RDS'))
+  restore_runner_script_paths()
+
+  # Reuse existing zonal params when available unless override is requested.
+  cur_zone <- glue::glue('z{zone_input}')
+  cur_zone_zero <- if (zone_input < 10) {
+    glue::glue('z0{zone_input}')
+  } else {
+    cur_zone
+  }
+
+  expected_output_name <- glue::glue('{cur_zone_zero}_{output_name}')
+  expected_zonal_params_dir <- glue::glue('{raw_outputs_dir}{cur_zone_zero}/params')
+  expected_zonal_env <- glue::glue('{expected_zonal_params_dir}/{expected_output_name}_env.RDS')
+
+  if (!override_zonal_params && file.exists(expected_zonal_env)) {
+    message(glue::glue('Reusing existing zonal params for zone {zone_input}: {expected_zonal_env}'))
+    load(expected_zonal_env)
+    restore_runner_script_paths()
+  } else {
+    if (override_zonal_params) {
+      message(glue::glue('override_zonal_params is TRUE. Rebuilding zonal params for zone {zone_input}.'))
+    } else {
+      message(glue::glue('No existing zonal params found for zone {zone_input}. Building new zonal params.'))
+    }
+
+    # PASS variables to `02_setup_zonal_env.R` to SET variables by zone
+    source(zoneInput_script)
+
+    if (!file.exists(expected_zonal_env)) {
+      stop(glue::glue('Expected zonal params RDS was not created: {expected_zonal_env}'))
+    }
+  }
+
+  required_zone_objects <- c(
+    'output_name',
+    'model_path',
+    'xtable_path_model',
+    'target_dir',
+    'raw_outputs_dir',
+    'assembled_dir',
+    'eval_dir',
+    'tile_dir',
+    'params_dir'
+  )
+  missing_zone_objects <- required_zone_objects[!vapply(required_zone_objects, exists, logical(1), inherits = TRUE)]
+  if (length(missing_zone_objects) > 0) {
+    stop(glue::glue('Missing required zonal object(s) for zone {zone_input}: {paste(missing_zone_objects, collapse = ", ")}'))
+  }
+
+  if (!identical(output_name, expected_output_name)) {
+    stop(glue::glue('Zonal output_name mismatch for zone {zone_input}. Expected {expected_output_name}, found {output_name}. Set override_zonal_params <- TRUE to rebuild.'))
+  }
 
   if(skip_ModelBuild == FALSE) {
     # SOURCE script 01 to build the imputation model for each zone
@@ -257,19 +245,27 @@ for (zone_input in zones_list){
   rm(list=setdiff(ls(), c("year_input",
                           "zones_list",
                           "eval_type_list",
-                          "this_dir",
-                          "this_proj",
-                          "project_inputScript",
-                          "zone_inputScript",
+                          "config_script",
+                          "projectInput_script",
+                          "zoneInput_script",
                           "buildImputation_script",
                           "runImputation_script",
                           "assembleImputation_script",
-                          "eval_inputScript",
+                          "buildRasterAttr_script",
                           "targetLayerComparison_script",
                           "OOBEvaluation_script",
+                          "CV_script",
                           "reportGenerator_script",
+                          "assembleAttribute_script",
                           "project_name",
-                          "ptm_start")))
+                          "override_zonal_params",
+                          "ptm_start",
+                          "skip_ModelBuild",
+                          "skip_Imputation",
+                          "skip_Evaluation",
+                          "skip_ReportGen",
+                          "skip_Assembly",
+                          "exportEvalReportStats")))
   gc()
   
 } # end of loop over zone

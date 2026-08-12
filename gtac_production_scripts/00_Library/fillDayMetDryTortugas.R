@@ -1,24 +1,17 @@
-# Manually fill missing values for Dry Tortugas area.
-# This was one missing pixel too far from others to fill by the focal function
-# This manually fills the needed pixel with values from the nearest pixel
-library(docstring)
-
+#' Manually Fill the Dry Tortugas Gap in DayMet Rasters
+#'
+#' Fills the isolated Dry Tortugas missing cell with values from the nearest
+#' pixel for a given National DayMet climate variable.
+#'
+#' @param input_raster National DayMet climate variable to fill.
+#' @param climate_variable String for the climate variable to process.
+#'   Supported values are `prcp`, `swe`, `srad`, `tmax`, `tmin`, `vp`, and
+#'   `vpd`.
+#'
+#' @return A CONUS-wide raster filled for the Dry Tortugas gap.
+#' @export
 fillDayMetDryTortugas <- function(input_raster,
                                   climate_variable){
-  
-  
-  #' # Manually fill missing values for Dry Tortugas area.
-  #' This was one missing pixel too far from others to fill by the focal function
-  #' This manually fills the needed pixel with values from the nearest pixel
-  #'
-  #' @param input_raster National DayMet climate variable to fill
-  #' @param climate_variable String for specific climate variable to process; options are: "prcp", "swe", "srad", "tmax", "tmin", "vp", "vpd"
-  #'
-  #' @return CONUS_wide raster filled for empty spot in Dry Tortugas
-  #' @export
-  #'
-  #' @examples 
-  #' 
  
   
   # Original code

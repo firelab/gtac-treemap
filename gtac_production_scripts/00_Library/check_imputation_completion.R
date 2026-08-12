@@ -1,6 +1,32 @@
-# This script checks that all outputs for a given zone have been completed
-# It looks for the presence of all expected output files in the output directory
-
+#' Check Imputation Output Completion for a Zone
+#'
+#' Verifies whether all expected files are present for a given zone by comparing
+#' that zone's outputs to a known complete reference zone.
+#'
+#' @param zone Numeric. Landfire zone to check.
+#' @param output_dir Character. Project output directory containing the
+#'   `01_Raw_model_outputs`, `02_Assembled_model_outputs`, and `03_Evaluation`
+#'   folders.
+#' @param complete_zone Numeric. Reference zone known to be complete. Defaults
+#'   to `1`.
+#'
+#' @return Logical. Returns `TRUE` when all expected files are present for
+#'   `zone`; otherwise returns `FALSE` and prints missing file paths.
+#' @export
+#'
+#' @examples
+#' zones_list <- c(seq(from = 2, to = 10, by = 1),
+#'                 seq(from = 12, to = 66, by = 1),
+#'                 98, 99)
+#'
+#' output_dir <- "//166.2.126.25/TreeMap/03_Outputs/07_Projects/2023_Production/"
+#' for (zone in zones_list) {
+#'   check_imputation_completion(
+#'     zone = zone,
+#'     output_dir = output_dir,
+#'     complete_zone = 1
+#'   )
+#' }
 check_imputation_completion <- function(zone, 
                                         output_dir, 
                                         complete_zone = 1 # zone known to be complete
@@ -70,16 +96,4 @@ check_imputation_completion <- function(zone,
   }
 }
 
-# Example usage: 
 
-# # comparison project + zone
-# zones_list <- c(seq(from = 2, to = 10, by = 1), # all CONUS zones, skipping zone 11
-#                 seq(from = 12, to = 66, by = 1),
-#                 98, 99)
-
-# output_dir=  "//166.2.126.25/TreeMap/03_Outputs/07_Projects/2023_Production/"
-# for(zone in zones_list) {
-#   check_imputation_completion(zone = zone,
-#                               output_dir = output_dir,
-#                               complete_zone = 1)
-# }

@@ -63,8 +63,6 @@ terraOptions(memfrac = 0.8)
 # Allow for sufficient digits to differentiate plot cn numbers
 options("scipen" = 100, "digits" = 8)
 
-library(docstring)
-
 ###########################
 # Run other scripts in this folder
 ###########################
@@ -106,6 +104,286 @@ mode <- function(x, na.rm){
     x <- x[!is.na(x)]
   }
   which.max(tabulate(x))
+}
+
+#' Resolve Required Input from Argument, Global, or Default
+#'
+#' Returns an explicit argument value when provided, otherwise falls back to a
+#' same-named global variable or supplied default. Throws a consistent error
+#' when no usable value is available.
+#'
+#' @param value Current argument value.
+#' @param arg_name Character string name of the argument being resolved.
+#' @param caller_name Character string name of the calling function for error
+#'   messages.
+#' @param default Optional fallback value to use when neither `value` nor the
+#'   global variable is set.
+#' @param global_name Optional global variable name to look up. Defaults to
+#'   `arg_name`.
+#' @param envir Environment to search for the global fallback. Defaults to
+#'   `.GlobalEnv`.
+#'
+#' @return The resolved value.
+#' @export
+resolve_required_input <- function(value,
+                                   arg_name,
+                                   caller_name,
+                                   default = NULL,
+                                   global_name = arg_name,
+                                   envir = .GlobalEnv) {
+
+  resolved_value <- value
+
+  if (is.null(resolved_value)) {
+    resolved_value <- get0(global_name, envir = envir, inherits = FALSE)
+  }
+
+  if (is.null(resolved_value) && !is.null(default)) {
+    resolved_value <- default
+  }
+
+  if (is.null(resolved_value) || (is.character(resolved_value) && !nzchar(resolved_value))) {
+    stop(glue::glue(
+      "`{arg_name}` is not set. Pass `{arg_name}` explicitly or define global `{global_name}` before calling {caller_name}()."
+    ))
+  }
+
+  resolved_value
+}
+
+#' Ensure Temporary Directory Exists and Is Prepared
+#'
+#' Creates the main temporary directory when missing, optionally clears its
+#' contents, writes `TMPDIR` to the user `.Renviron`, and creates any requested
+#' subdirectories after clearing.
+#'
+#' @param tmp_dir Character string path to the temporary directory.
+#' @param subdirs Optional character vector of subdirectories to create beneath
+#'   `tmp_dir`.
+#' @param clear Logical; if `TRUE`, remove existing files beneath `tmp_dir`
+#'   before creating `subdirs`.
+#' @param set_renviron Logical; if `TRUE`, write `TMPDIR` to the user
+#'   `.Renviron` file.
+#'
+#' @return Invisibly returns `tmp_dir`.
+#' @export
+ensure_tmp_dir <- function(tmp_dir,
+                           subdirs = NULL,
+                           clear = FALSE,
+                           set_renviron = TRUE) {
+
+  if (is.null(tmp_dir) || !nzchar(tmp_dir)) {
+    stop("`tmp_dir` is not set. Pass `tmp_dir` explicitly or define global `tmp_dir` before calling ensure_tmp_dir().")
+  }
+
+  message("Checking for temporary directory...")
+  if (file.exists(tmp_dir)) {
+    message(glue::glue("Temporary directory exists: {tmp_dir}"))
+  } else {
+    dir.create(tmp_dir, recursive = TRUE, showWarnings = FALSE)
+    message(glue::glue("Creating temporary directory: {tmp_dir}"))
+  }
+
+  if (isTRUE(set_renviron)) {
+    write(paste0("TMPDIR = ", tmp_dir), file = file.path(Sys.getenv("R_USER"), ".Renviron"))
+  }
+
+  if (isTRUE(clear)) {
+    message("emptying tmp dir")
+    tmp_files <- list.files(tmp_dir, full.names = TRUE, recursive = TRUE)
+    if (length(tmp_files) > 0) {
+      do.call(file.remove, list(tmp_files))
+    }
+  }
+
+  if (!is.null(subdirs) && length(subdirs) > 0) {
+    for (subdir in subdirs) {
+      dir.create(file.path(tmp_dir, subdir), recursive = TRUE, showWarnings = FALSE)
+    }
+  }
+
+  invisible(tmp_dir)
+}
+
+#' Read CSV with Encoding/NUL Fallbacks
+#'
+#' Robustly read a CSV from local or shared storage by retrying through common
+#' encoding and parser combinations when input-connection errors occur.
+#'
+#' @param path Character string path to the CSV file.
+#'
+#' @return A `data.frame` containing the parsed CSV.
+#' @examples
+#' \dontrun{
+#' dat <- read_resilient_csv(
+#'   "//afssxgtacnas104/TreeMap/01_Data/02_Landfire/metadata/LF_zones_all_byStudyArea.csv"
+#' )
+#' }
+#' @export
+read_resilient_csv <- function(path) {
+
+  if (!file.exists(path)) {
+    stop(glue::glue("File not found: {path}"))
+  }
+
+  read_attempt <- function(...) {
+    warning_message <- NULL
+
+    result <- withCallingHandlers(
+      read.csv(path, stringsAsFactors = FALSE, check.names = FALSE, ...),
+      warning = function(w) {
+        warning_message <<- conditionMessage(w)
+        invokeRestart("muffleWarning")
+      }
+    )
+
+    if (!is.null(warning_message) &&
+        grepl("invalid input found on input connection|embedded nul", warning_message, ignore.case = TRUE)) {
+      stop(warning_message)
+    }
+
+    result
+  }
+
+  attempts <- list(
+    list(reader = "read.csv", args = list(skipNul = TRUE, fileEncoding = "UTF-8-BOM"), label = "UTF-8-BOM + skipNul"),
+    list(reader = "read.csv", args = list(skipNul = TRUE, fileEncoding = "UTF-16LE"), label = "UTF-16LE + skipNul"),
+    list(reader = "read.csv", args = list(skipNul = TRUE), label = "skipNul only"),
+    list(reader = "fread", args = list(encoding = "UTF-8", data.table = FALSE), label = "data.table::fread UTF-8"),
+    list(reader = "fread", args = list(encoding = "Latin-1", data.table = FALSE), label = "data.table::fread Latin-1"),
+    list(reader = "read.csv", args = list(), label = "default read.csv")
+  )
+
+  last_error <- NULL
+  for (attempt in attempts) {
+    result <- tryCatch(
+      if (attempt$reader == "read.csv") {
+        do.call(read_attempt, attempt$args)
+      } else {
+        do.call(data.table::fread, c(list(input = path), attempt$args))
+      },
+      error = function(e) {
+        last_error <<- paste0(attempt$label, ": ", conditionMessage(e))
+        NULL
+      }
+    )
+
+    if (!is.null(result)) {
+      return(result)
+    }
+  }
+
+  stop(glue::glue(
+    "Unable to read CSV at {path}. Last read error: {last_error}. ",
+    "If this file was saved from Excel, re-save it as UTF-8 CSV and retry."
+  ))
+}
+
+#' Read CSV with Optional RDS Cache
+#'
+#' Reads from an `.rds` cache when available, otherwise reads the CSV using
+#' [read_resilient_csv()], validates required columns, and writes an updated
+#' `.rds` cache for subsequent runs.
+#'
+#' @param csv_path Character string path to the source CSV.
+#' @param rds_path Character string path to the cache RDS. Defaults to
+#'   `csv_path` with `.csv` replaced by `.rds`.
+#' @param required_cols Optional character vector of required column names.
+#' @param object_name Character label used in validation error messages.
+#' @param rebuild_rds Logical; if `TRUE`, force CSV read and rebuild the cache
+#'   even when `rds_path` exists.
+#'
+#' @return A `data.frame` read from `rds_path` or `csv_path`.
+#' @examples
+#' \dontrun{
+#' dat <- read_csv_with_rds_cache(
+#'   csv_path = "//afssxgtacnas104/TreeMap/01_Data/02_Landfire/metadata/LF_zones_all_byStudyArea.csv",
+#'   required_cols = c("ZONE_NUM", "STUDY_AREA"),
+#'   object_name = "zone metadata"
+#' )
+#' }
+#' @export
+read_csv_with_rds_cache <- function(csv_path,
+                                    rds_path = sub("\\\\.csv$", ".rds", csv_path),
+                                    required_cols = NULL,
+                                    object_name = "CSV data",
+                                    rebuild_rds = FALSE) {
+
+  if (!rebuild_rds && file.exists(rds_path)) {
+    dat <- readRDS(rds_path)
+    if (!is.null(required_cols)) {
+      validate_required_columns(dat, required_cols, object_name)
+    }
+    return(dat)
+  }
+
+  dat <- read_resilient_csv(csv_path)
+
+  if (!is.null(required_cols)) {
+    validate_required_columns(dat, required_cols, object_name)
+  }
+
+  # Write atomically to reduce chance of partial cache files on network paths.
+  dir.create(dirname(rds_path), recursive = TRUE, showWarnings = FALSE)
+  tmp_rds <- tempfile(tmpdir = dirname(rds_path), fileext = ".rds")
+  saveRDS(dat, tmp_rds)
+
+  if (file.exists(rds_path)) {
+    file.remove(rds_path)
+  }
+
+  ok <- file.rename(tmp_rds, rds_path)
+  if (!ok) {
+    file.copy(tmp_rds, rds_path, overwrite = TRUE)
+    file.remove(tmp_rds)
+  }
+
+  dat
+}
+
+#' Force Safe CSV to RDS Conversion
+#'
+#' Convenience wrapper around [read_csv_with_rds_cache()] that always forces a
+#' CSV read and cache rebuild.
+#'
+#' @param csv_path Character string path to the source CSV.
+#' @param rds_path Character string path to output RDS cache. Defaults to
+#'   `csv_path` with `.csv` replaced by `.rds`.
+#' @param required_cols Optional character vector of required column names.
+#' @param object_name Character label used in validation error messages.
+#'
+#' @return A `data.frame` loaded from the rebuilt cache.
+#' @examples
+#' \dontrun{
+#' dat <- convert_csv_to_rds_safe(
+#'   csv_path = "//afssxgtacnas104/TreeMap/01_Data/02_Landfire/metadata/LF_zones_all_byStudyArea.csv",
+#'   rds_path = "//afssxgtacnas104/TreeMap/01_Data/02_Landfire/metadata/LF_zones_all_byStudyArea.rds",
+#'   required_cols = c("ZONE_NUM", "STUDY_AREA"),
+#'   object_name = "zone metadata"
+#' )
+#' }
+#' @export
+convert_csv_to_rds_safe <- function(csv_path,
+                                    rds_path = sub("\\\\.csv$", ".rds", csv_path),
+                                    required_cols = NULL,
+                                    object_name = "CSV data") {
+  read_csv_with_rds_cache(
+    csv_path = csv_path,
+    rds_path = rds_path,
+    required_cols = required_cols,
+    object_name = object_name,
+    rebuild_rds = TRUE
+  )
+}
+
+# Validate that required columns are present in a data frame.
+validate_required_columns <- function(df, required_cols, object_name = "data frame") {
+  missing_cols <- setdiff(required_cols, names(df))
+  if (length(missing_cols) > 0) {
+    stop(glue::glue(
+      "{object_name} missing required column(s): {paste(missing_cols, collapse = ', ')}"
+    ))
+  }
 }
 
 # which.max analog
@@ -393,15 +671,17 @@ get_pr_RF <- function(rf_in, X_df, var) {
 
 }
 
-###############################################################################
-
-# Function for Evaluation - Confusion matrices 
-# Takes a two-column data frame as an input
-# with PREDICTED VALUES as column 1
-# and REFERENCE VALUES as column 2
-# Produces confusion matrix tables formatted the way I like them :)
-########################################################################
-
+#' Build a Confusion Matrix Table
+#'
+#' Takes a two-column data frame with predicted values in column 1 and
+#' reference values in column 2, then formats confusion matrix tables.
+#'
+#' @param t Data frame with predicted values in column 1 and reference values
+#'   in column 2.
+#' @param noDataVal Value used to represent no-data cells. Defaults to `NA`.
+#'
+#' @return A confusion matrix table.
+#' @export
 eval_cm_function <- function(t, noDataVal = NA) {
   
   #require(c(tidyverse, caret))
@@ -730,15 +1010,25 @@ assembleCM <- function(layer_field, raster, lookup, id_field,
   
 }
 
-######################################################################################
-# Function to lookup variable by id from lookup table,
-# and concat against variable with the same name in another raster stack (stackin_compare)
-# Produces a concat raster with categorical values formatted like p_r
-# where p = the predicted value and
-# where r = the reference value
-##################################################################################
-
-
+#' Lookup and Concatenate Raster Categories
+#'
+#' Looks up a variable by ID from a table, compares it against the same layer
+#' in another raster stack, and returns a concatenated categorical raster in
+#' `p_r` format where `p` is the predicted value and `r` is the reference
+#' value.
+#'
+#' @param layer_field Character. Name of the field in the lookup table to
+#'   reclass to.
+#' @param raster Raster. Input raster with ID values.
+#' @param lookup Data frame. Lookup table with ID and variable fields.
+#' @param id_field Character. Name of the ID field in the lookup table that
+#'   corresponds to the values in the input raster.
+#' @param stackin_compare Raster. Raster to compare against.
+#' @param stackin_compare_name Character. Name of the comparison raster stack.
+#' @param export_path Character. File path, without extension, used for export.
+#'
+#' @return A concatenated raster written to disk.
+#' @export
 assembleConcat <- function(layer_field, raster, lookup, id_field, 
                          stackin_compare, stackin_compare_name, export_path) {
   

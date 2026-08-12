@@ -21,7 +21,7 @@ The following TreeMap datasets are maintained or produced by this repository:
 | 2016 | 2.1         | LF2016       | 1.9       | CONUS      | https://doi.org/10.2737/RDS-2021-0074 |
 | 2020 | 2.2         | LF2020       | 1.9.1     | CONUS      | https://doi.org/10.2737/RDS-2025-0031 |
 | 2022 | 2.2         | LF2022       | 1.9.1     | CONUS      | https://doi.org/10.2737/RDS-2025-0032 |
-| 2023 | 2.2         | LF2023       | 1.9.1     | CONUS      | TBD |
+| 2023 | 2.2         | LF2023       | 1.9.1     | CONUS      | https://doi.org/10.2737/RDS-2026-0039 |
 
 ## Publications and Methodological Notes
 

@@ -1,18 +1,13 @@
-# Function to get out-of-bag cn predictions from a given yai object
-# returns a list of reference (ref) IDs and predicted (pred) IDs
-
-library(docstring)
-
+#' Get out-of-bag predictions from a yaImpute model
+#'
+#' Returns a table of observed versus predicted IDs from a `yaImpute` model
+#' fit with out-of-bag prediction enabled.
+#'
+#' @param yai A model created by `yaImpute` with `oob = TRUE`.
+#'
+#' @return A data frame with `ref_id` and `pred_id` columns.
+#' @export
 get_OOBs_yai_predict <- function(yai) {
-  
-  #' Get out-of-bag observations from a yai-impute Random Forest model
-  #'
-  #' @param yai model created by the `yaImpute` function, using the Dev option oob = TRUE
-  #'
-  #' @return table of observed vs predicted IDs
-  #' @export
-  #'
-  #' @examples 
   
   require(yaImpute)
   require(tidyverse)

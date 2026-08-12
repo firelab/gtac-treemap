@@ -15,20 +15,20 @@
 # Written by Scott Zimmer (szimmer@usda.gov) and Lila Leatherman (lila.leatherman@usda.gov)
 
 # Last Updated: 
-# 5/23/2025
+#8/13/26
 
 #####################################################################################
 # Script inputs
 #####################################################################################
 
 # define year
-year_input <- "2023"
+year_input <- "2024"
 
 # define project area
 study_area <- "CONUS"
 
-# landfire version - formatted as "LF_{###}"
-#LF_version <- 'LF_240' 
+# define zones to run; options are "all" or a vector of zone numbers, e.g., c(1,2,3)
+zones_to_run <- "all"
 
 
 ################################################################
@@ -41,22 +41,23 @@ study_area <- "CONUS"
 # necessary to load this before calling any of the home_dir, fia_dir, or data_dir objects
 
 # load library 
-this_proj = this.path::this.proj()
-lib_path = glue::glue("{this_proj}/gtac_production_scripts/00_Library/treeMapLib.R")
+lib_path = "gtac_production_scripts/00_Library/treeMapLib.R"
 source(lib_path)
+
+# load project inputs for target data
+project_input_script = "gtac_production_scripts/01_Target_Data_Prep/targetDataProjectInputs.R"
+zonal_input_script = "gtac_production_scripts/01_Target_Data_Prep/targetDataZonalInputs.R"
+source(project_input_script)
+source(zonal_input_script)
 
 ##############################################
 
-# Load project inputs for target data
-#project_input_script = glue::glue("{this_proj}/gtac_production_scripts/00_Inputs/02_Disturbance_data_prep/00a_project_inputs_for_targetdata.R")
-
-#zone_input_script = glue::glue("{this_proj}/gtac_production_scripts/01_Target_Data_Prep/02_Disturbance_data_prep/00b_zone_inputs_for_targetdata.R")
-
-# run project input script now; save zone input script for later
-#source(project_input_script)
-
 targetDataProjectInputs(year_input = year_input,
-                        study_area = study_area)
+                        study_area = study_area,
+                        project_name = glue::glue('{year_input}_Production'),
+                        start_year = 1999,
+                        home_dir = home_dir,
+                        data_dir = data_dir)
 
 
 #####################################################
@@ -134,7 +135,7 @@ evt_gps_na <- c(
 )
 
 # Load table of zone-specific EVT GP reclasses
-zonal_evt_gp_reclass <- read.csv(zonal_evt_gp_reclass_path)
+zonal_evt_gp_reclass <- read_resilient_csv(zonal_evt_gp_reclass_path)
 
 # Loop through landfire zones, creating a folder for masked LF data ----
 
@@ -143,15 +144,24 @@ zonal_evt_gp_reclass <- read.csv(zonal_evt_gp_reclass_path)
 #   dir.create(target_dir_mask)
 # }
 
+# Identify zones to run based on inputs 
+if(identical(zones_to_run, "all")){
+  zones_list <- lf_zone_nums
+} else if(is.list(zones_to_run) | is.vector(zones_to_run)){
+    zones_list <- unlist(zones_to_run, use.names = FALSE)
+    missing_zones <- setdiff(zones_list, lf_zone_nums)
 
-for (zone_input in lf_zone_nums){
-  
-  #zone_input = 1
+    if(length(missing_zones) > 0){
+      stop(glue::glue(
+        "zones_to_run contains zone numbers not found in lf_zone_nums: {paste(missing_zones, collapse = ', ')}"
+      ))
+    }
+  } else{
+    stop("zones_to_run must be 'all' or a vector of zone numbers")
+  }
+for (zone_input in zones_list){
   
   print(glue::glue('working on target veg and topo data for zone {zone_input}'))
-  
-  # # run zone setup script
-  # source(zone_input_script)
   
   targetDataZonalInputs(zone_input)
   

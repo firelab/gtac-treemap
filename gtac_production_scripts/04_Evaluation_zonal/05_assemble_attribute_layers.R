@@ -22,7 +22,7 @@ attributes_export <- all_attributes
 # Set inputs manually - if running standalone
 #-----------------------------------------------------#
 
-standalone <- "Y"
+standalone <- "N"
 cur_zone_zero_standalone <- "z34"
 year_standalone <- 2023
 project_name_standalone <- glue::glue("{year_standalone}_Production_rerun_w2022model_take2_optimized")

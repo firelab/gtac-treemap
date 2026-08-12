@@ -1,24 +1,21 @@
-# Load Raster Attribute Table (RAT)
-
-# Function to load and prepare RAT from a file path
-# Conditionally handles different years and types of RAT
-
-# As well as different field names present in iterations
-
-library(docstring)
-
+#' Load and Prepare a Raster Attribute Table
+#'
+#' Loads a raster attribute table from a `.csv` or `.tif`, standardizes key
+#' field names, and applies basic numeric cleanup for downstream use.
+#'
+#' @param rat_path Character. Path to the Raster Attribute Table. Can be a
+#'   `.csv` or a `.tif` when the RAT is stored as raster categories.
+#' @param CN_column Character. Name of the column in the RAT that contains the
+#'   CN value.
+#' @param ID_column Character. Name of the column in the RAT that contains the
+#'   TM_ID value.
+#' @param round_dig Numeric. Number of decimal places to round numeric values
+#'   to. Defaults to `4`.
+#'
+#' @return A data frame containing the formatted Raster Attribute Table.
+#' @export
 load_RAT <- function(rat_path, CN_column, ID_column, round_dig = 4)  { 
-  
-  #' Function to make new imputation predictions given a data frame input
-  #' 
-  #' @param rat_path STRING - The path to the Raster Attribute Table (RAT). Can be a .csv, or a .tif when the RAT is a literal raster attribute table. 
-  #' @param CN_column STRING - the name of the column in the RAT that has the CN
-  #' @param ID_column STRING - the name of the column in the RAT that has the TM_ID
-  #' @param round_dig NUMERIC - how many decimal places should values be rounded to? Default value = 4
-  #' @return data frame of Raster Attribute Table with appropriate formatting applied
-  #' @export
-  #'
-  #' @examples 
+
   
   require(tidyverse)
   require(magrittr)

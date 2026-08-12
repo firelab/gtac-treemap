@@ -11,14 +11,6 @@
 # - Build and save model for a zone
 # - Execute and save model validation
 
-##################################################
-# Set inputs
-###################################################
-
-# all inputs are set by zone and year in the 00b_zonal_inputs_for_imp.R script
-
-##########################################################
-
 message("Loading data for imputation")
 
 ####################################################################

@@ -82,7 +82,7 @@ if (include_paramTable == "Y"){
     cat("\n\n\\pagebreak\n")
   }
   cat("Run paramters:")
-  param_table
+  knitr::knit_print(param_table)
   
 }
 
@@ -467,8 +467,8 @@ for(v in 1:length(eval_vars_cat)){
     bg(i = 1:nclass, j = nclass+3, bg = "darkseagreen1") %>%
     bg(i = nclass+2, j = 1:nclass+1, bg = "darkseagreen1") %>%
     # bold text
-    style(i = -1:nclass+2, j = c(1,nclass+3), fp_text_default(bold = TRUE)) %>%
-    style(i = nclass+2, j = 1:nclass+2, fp_text_default(bold = TRUE)) %>%
+    flextable::style(i = -1:nclass+2, j = c(1,nclass+3), fp_text_default(bold = TRUE)) %>%
+    flextable::style(i = nclass+2, j = 1:nclass+2, fp_text_default(bold = TRUE)) %>%
     bold(part = "header") %>%
     bold(part = "footer") %>%
     # add background color for overall accuracy
@@ -493,7 +493,7 @@ for(v in 1:length(eval_vars_cat)){
                                  pgwidth = 7)
 
 
-  cat(knitr::knit_print(table_cm))
+  knitr::knit_print(table_cm)
   
   # End loop
 }

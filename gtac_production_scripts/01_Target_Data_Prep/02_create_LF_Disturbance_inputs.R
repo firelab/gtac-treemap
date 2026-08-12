@@ -21,13 +21,10 @@
 #################################################################
 
 # define year
-year_input <- 2023
+year_input <- 2024
 
 # define project area
 study_area <- "CONUS"
-
-# landfire version - formatted as "lf_{###}"
-#lf_version <- 'lf_240' 
 
 # which zone to start on?
 lf_zone_num_start <- 12
@@ -36,14 +33,8 @@ lf_zone_num_start <- 12
 # Load Library
 ################################################################
 
-# Load TreeMap script library
-#--------------------------------------------------#
-
-# necessary to load this before calling any of the home_dir, fia_dir, or data_dir objects
-
 # load library 
-this_proj = this.path::this.proj()
-lib_path = glue::glue("{this_proj}/gtac_production_scripts/00_Library/treeMapLib.R")
+lib_path = "gtac_production_scripts/00_Library/treeMapLib.R"
 source(lib_path)
 
 #######################################################

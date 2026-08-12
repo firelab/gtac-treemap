@@ -3,7 +3,7 @@
 
 # Written by: Lila Leatherman (lila.leatherman@usda.gov)
 
-# Last updated: 6/8/26
+# Last updated: 8/12/26
 
 ###########################################################################
 # Set inputs
@@ -11,73 +11,13 @@
 
 year <- year_input
 
-#project_name <- glue::glue("{year}_Production")
-project_name <- glue::glue("{year}_Production_rerun_w2022model_z34")
-
-# name for products - includes params here if desired
-#e.g., #output_name <- "2016_GTAC_LCMSDist"
-#output_name <- glue::glue("{year}_Production") 
-output_name <- project_name
-
-# target data version to use
-target_data_version <- glue::glue("v{year}")
-
-# reference data version to use
-ref_data_version <- "v2022"
-
-# model version to use - should match with a project name. default is project_name. 
-# model version name might be different than project name; eg might not have "_newXtable" suffix
-#model_version <- project_name
-#model_version_name <- project_name
-model_year <- 2022
-model_version <- "2022_Production_newXtable"
-model_version_name <- "2022_Production"
-
-# disturbance type - options are "LF" or "LFLCMS"
-dist_layer_type <- "LF"
-
-# # output crs - desired crs for output products
-# #options include: "lcms_crs", "lf200_crs", "lf220_crs", "lf230_crs", "tm16_crs"
-default_crs_name <- "lf230_crs"
-
-# list names of xvars in reference / x table used to build model
-#xvars <- c("SLOPE", "ELEV", "PARI", "PPTI", "RELHUMI", "TMAXI", "TMINI", "VPDI", "disturb_code", "disturb_year", "canopy_cover", "canopy_height", "EVT_GP", "NORTHING", "EASTING", "POINT_X", "POINT_Y") # 2016 version
-xvars <- c("slope", "elevation", "easting", "northing",
-           "prcp", "srad", "swe", "tmax", "tmin", "vp", "vpd",
-           "disturb_code_bin", "disturb_year", "evc", "evh", "evt_gp_remap",
-           "point_x", "point_y") #2020/2022 version
-  
-# list names of yvars used as response vars for modeling
-yvars <- c("evc", "evh", "evt_gp_remap", "disturb_code_bin") 
-
-# list names of vars desired for evaluation
-eval_vars_cat <- c("evc", "evh", "evt_gp", "disturb_code_bin", "disturb_code", "disturb_year")
-  
-# list names of target vars / target layers
-#targetvars <- c("SLOPE", "ELEV", "PARI", "PPTI", "RELHUMI", "TMAXI", "TMINI", "VPDI", "disturb_code", "disturb_year", "canopy_cover", "canopy_height", "EVT_GP", "NORTHING", "EASTING", "POINT_X", "POINT_Y") # 2016 version
-targetvars <- c("elevation", "easting", "northing",
-                "prcp", "srad", "swe", "tmax", "tmin", "vp", "vpd",
-                "disturb_code_bin", "disturb_year", "evc", "evh", "evt_gp_remap") # 2020/2022 version
-  
-
-# list names of attribute vars to evaluate - these come from RAT table or similar; are not included in imputation
-# attributevars <- c("BALIVE", "GSSTK", "QMD_RMRS", "SDIPCT_RMRS",
-#                    "CANOPYPCT", "CARBON_D", "CARBON_L", "CARBON_DOWN_DEAD",
-#                    "TPA_DEAD", "TPA_LIVE") # 2016 version
-
-attributevars <- c("BALIVE", "GSSTK", "QMD", "SDIsum",	"CANOPYPCT",
-                   "CARBON_D", "CARBON_L", "CARBON_DOWN_DEAD", 
-                   "TPA_DEAD", "TPA_LIVE")	# 2020/2022 version
-
 # Load TreeMap script library
 #--------------------------------------------------#
 
 # necessary to load this before calling any of the home_dir, fia_dir, or data_dir objects
 
 # load library 
-this_proj = this.path::this.proj()
-lib_path = glue::glue("{this_proj}/gtac_production_scripts/00_Library/treeMapLib.R")
-source(lib_path)
+source("gtac_production_scripts/00_Library/treeMapLib.R")
 
 # Data inputs - less likely to change
 #----------------------------------------------------------------#
@@ -94,6 +34,23 @@ rat_path <- glue::glue("{home_dir}/03_Outputs/06_Reference_Data/v{year}/03_Raste
 
 # path to zone metadata
 zone_metadata_path <- glue::glue('{home_dir}/01_Data/02_Landfire/metadata/LF_zones_all_byStudyArea.csv')
+zone_metadata_rds_path <- glue::glue('{home_dir}/01_Data/02_Landfire/metadata/LF_zones_all_byStudyArea.rds')
+
+# Build zone metadata RDS from CSV when needed so downstream zonal setup avoids
+# repeated parser/encoding issues on shared storage.
+if (!file.exists(zone_metadata_rds_path)) {
+  if (!file.exists(zone_metadata_path)) {
+    stop(glue::glue(
+      "Zone metadata not found as either RDS or CSV. RDS: {zone_metadata_rds_path} ; CSV: {zone_metadata_path}"
+    ))
+  }
+
+  message(glue::glue("Zone metadata RDS not found. Building: {zone_metadata_rds_path}"))
+  zone_metadata_preflight <- read_resilient_csv(zone_metadata_path)
+  validate_required_columns(zone_metadata_preflight, c("ZONE_NUM", "STUDY_AREA"), "zone metadata")
+  saveRDS(zone_metadata_preflight, zone_metadata_rds_path)
+  rm(zone_metadata_preflight)
+}
 
 # Analysis settings
 #----------------------------------------------------------------#
@@ -186,7 +143,7 @@ if(!dir.exists(eval_dir)) {
 required_input_paths <- c(
   xtable_dir = xtable_dir,
   rat_path = rat_path,
-  zone_metadata_path = zone_metadata_path,
+  zone_metadata_rds_path = zone_metadata_rds_path,
   target_dir = target_dir
 )
 
@@ -203,8 +160,9 @@ if (length(missing_input_paths) > 0) {
 
 # Make RDS of input parameters used
 #---------------------------------------------------------#
+saved_project_env_objects <- setdiff(ls(), saved_env_exclusions)
 
 # Export to scripts folder for easy access 
 # over-writes by default
-save(list = ls(), file = glue::glue("{this.path::this.dir()}/params/{project_name}_imputation_inputs.RDS"))
+save(list = saved_project_env_objects, file = glue::glue("gtac_production_scripts/03_Imputation/params/{project_name}_imputation_inputs.RDS"))
 

@@ -4,9 +4,9 @@
 # This script accomplishes the following: 
 # - Load tiles from output
 # - Assemble into one raster per zone
+# - Calculate frequency table and export as .dbf attribute table
 
-
-# Last updated: 5/19/2026
+# Last updated: 8/12/2026
 
 ##################################################
 # Set inputs
@@ -135,9 +135,17 @@ writeRaster(vrt,
             overwrite = TRUE,
             datatype="INT4U")
 
+# Calculate frequency table
+f<- freq(vrt)[,c(2:3)]
+names(f)<-c("Value","Count")
+
+#Write as dbf / attribute table
+foreign::write.dbf(f,gsub(".tif",".tif.vat.dbf",assembled_ras_out_path))
+print(paste0("Finished writing attribute table ",assembled_ras_out_path,".vat.dbf"))
+
 message(glue::glue("Finished assembling imputed tiles; exported to {assembled_ras_out_path}"))
 
 # clear unused memory
 gc()
 
-rm(tile_list, vrt, px_imputed, px_target, na_imputed, na_target, rs2)
+rm(tile_list, vrt, f, px_imputed, px_target, na_imputed, na_target, rs2)
