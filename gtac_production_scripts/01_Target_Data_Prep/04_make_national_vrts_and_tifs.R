@@ -1,46 +1,62 @@
-# Written by Scott Zimmer (scott.zimmer@usda.gov)
-# Updated by Lila Leatherman (lila.leatherman@usda.gov)
+# Script: 04_make_national_vrts_and_tifs.R
+# Purpose: Make national VRTs and TIFs for each target layer
 
-#Load libraries
-library(terra)
-library(dplyr)
-library(gdalUtilities)
+# Authors: 
+# Scott Zimmer (scott.zimmer@usda.gov)
+# Lila Leatherman (lila.leatherman@usda.gov)
 
+# Inputs: 
+# - Zone-specific target layers (tifs) for each target layer type
 
+# Outputs: 
+# - national vrts and tifs for each target layer type
+
+# Notes: 
 # will need to be updated to account for zone numbers for CONUS vs AK and HI
 
+######################################################
+
 # Set up
-home_dir  <<- "//166.2.126.25/TreeMap/"
-setwd(home_dir)
+#----------------------------------------------------#
+source("gtac_production_scripts/01_Target_Data_Prep/00_config.R")
+source("gtac_production_scripts/00_Library/treeMapLib.R")
+source("gtac_production_scripts/01_Target_Data_Prep/targetDataProjectInputs.R")
 
-year_input <- 2023
 
-# Make directory for vrts
-dir.create(glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/v{year_input}/national_vrts/"))
-# Make directory for vrts translated to tifs
-dir.create(glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/v{year_input}/national_tifs/"))
+targetDataProjectInputs(year_input = year_input,
+                        study_area = study_area,
+                        project_name = project_name, 
+                        target_data_version = target_data_version,
+                        start_year = 1999,
+                        home_dir = home_dir,
+                        data_dir = data_dir)
 
+#------------------------------------------------------------
 
 # Get files
-layer_types<- list.files(glue::glue("./03_Outputs/05_Target_Rasters/v{year_input}/one_mask/z01/"), pattern=".tif$")
+layer_types<- list.files(glue::glue("{target_dir_mask}/z01/"), pattern=".tif$")
 
 for (i in seq_along(layer_types)){
   
   #i = 1 # for testing
+
+  message(glue::glue("Making national vrt and tif for {layer_types[i]}"))
   
   # Get files of the given layer type
-  files<- list.files(glue::glue("./03_Outputs/05_Target_Rasters/v{year_input}/one_mask"), recursive = T, pattern=layer_types[i], full.names = T)   
+  files<- list.files(target_dir_mask, recursive = T, pattern=layer_types[i], full.names = T)   
   
   # Make vrt
-  vrt_fname = glue::glue('./03_Outputs/05_Target_Rasters/v{year_input}/national_vrts/{gsub(".tif","",layer_types[i])}.vrt')
+  vrt_fname = glue::glue('{target_dir_vrts}/{gsub(".tif","",layer_types[i])}.vrt')
   vrt<- terra::vrt(files, 
             filename = vrt_fname,
             overwrite = TRUE) 
   
   # Use gdal translate to convert vrt to tif - overwrites by default
   gdalUtilities::gdal_translate(vrt_fname, 
-                                glue::glue('./03_Outputs/05_Target_Rasters/v{year_input}/national_tifs/{gsub(".vrt", ".tif", layer_types[i])}'))
+                                glue::glue('{target_dir_vrt_tifs}/{gsub(".vrt", ".tif", layer_types[i])}'))
 
+  message(glue::glue("Finished making national vrt and tif for {layer_types[i]}"))
+  
   }
   
   

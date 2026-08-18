@@ -1,7 +1,10 @@
-# Create disturbance layer inputs - based on Landfire only
+# Script: 02_create_LF_Disturbance_inputs.R
+# Purpose: Prepare disturbance code and disturbance year input variables
+# Stage: 01 - Target Data Prep
 
-# Written By Lila Leatherman (lila.Leatherman@usda.gov)
-# Based on script "rmrs_production_scripts/00_USDA_TreeMap_2014/reclass_Landfire_disturbance_rasters_for_tree_list.py" by Karin Riley (karin.riley@usda.gov)
+# Authors: 
+# Lila Leatherman (lila.leatherman@usda.gov)
+# Scott Zimmer (scott.zimmer@usda.gov)
 
 # Last Updated: 5/28/25
 
@@ -9,62 +12,47 @@
 # - disturbance code (0/1/2 for none/Fire/Other)
 # - disturbance year - years since disturbance
 
-# Intermediate Output Rasters: 
+# Optional Intermediate Output Rasters: 
 # - landfire fire years 
 # - landfire fire binary
 # - landfire insect and disease years
 # - landfire insect and disease binary
 
-
-#################################################################
-# Set Inputs
-#################################################################
-
-# define year
-year_input <- 2024
-
-# define project area
-study_area <- "CONUS"
-
-# which zone to start on?
-lf_zone_num_start <- 12
+# Notes: 
+# Based on script "rmrs_production_scripts/00_USDA_TreeMap_2014/reclass_Landfire_disturbance_rasters_for_tree_list.py" by Karin Riley (karin.riley@usda.gov)
 
 ################################################################
-# Load Library
-################################################################
 
-# load library 
+# Load config
+#-------------------------------------------------#
+config_path <- "gtac_production_scripts/01_Target_Data_Prep/00_config.R"
+source(config_path)
+
+# Load library
+#-------------------------------------------------#
 lib_path = "gtac_production_scripts/00_Library/treeMapLib.R"
 source(lib_path)
-
-#######################################################
-# Parallelization settings - within zone
-#######################################################
-
-# breakup factor - how many tiles to break the area into? as a factor of area px 
-# 1 = 1 tile, 5 = many tiles
-break.up <- 5
-
-# set number of cores used for parallelization
-ncores <- 6
-
 
 ###################################################
 # LOAD DATA
 ###################################################
 
-#source(project_inputScript <- glue::glue("{this_dir}/00a_project_inputs_for_targetdata.R"))
 targetDataProjectInputs(year_input = year_input,
-                        study_area = study_area)
+                        study_area = study_area,
+                        project_name = project_name, 
+                        target_data_version = target_data_version,
+                        start_year = 1999,
+                        home_dir = home_dir,
+                        data_dir = data_dir)
 
 # Load the landfire zones 
 lf_zones <- terra::vect(lf_zones_path)
 
 # Reproject the landfire zones to match the desired CRS
 lf_zones<- terra::project(lf_zones, output_crs)
-lf_zone_nums<- sort(lf_zones$ZONE_NUM)
-z = which(lf_zone_num_start==lf_zone_nums)[1] # get index of starting zone
-lf_zone_nums <- lf_zone_nums[z:length(lf_zone_nums)] # list zones to run
+
+# Identify zones to run based on inputs
+zones_list <- resolve_zones_to_run(zones_to_run)
 
 # Load Landfire disturbance data
 #-----------------------------------------------------#
@@ -147,11 +135,9 @@ rcl_ind[rcl_ind != 2] <- NAValue
 # Prep Landfire Disturbance - by zone
 ####################################################
 
-for(zone_input in lf_zone_nums){
+for(zone_input in zones_list){
   
-  #zone_input = 19
   zone_num = zone_input
-  
   
   message(glue::glue("Creating disturbance layers for zone {zone_input}"))
   targetDataZonalInputs(zone_input)
@@ -160,7 +146,6 @@ for(zone_input in lf_zone_nums){
   
   # Subset to zone
   #----------------------------------------------------#
-  
   lf_zone <- lf_zones[lf_zones$ZONE_NUM == zone_input,]
   
   
@@ -250,7 +235,6 @@ for(zone_input in lf_zone_nums){
       terra::classify(cbind(nums, rcl_fire)) %>% # reclass fire codes to binary indicator for each year
       terra::app(which.max.hightie) %>% # get most recent year
       terra::classify(cbind(c(seq(1:length(lf_files$year))), lf_files$year)) %>% # reclassify index values to years
-      #terra::classify(cbind(NAValue,-99))  %>% # set no data values = -99 for year 
       terra::mask(tile_r_mask[[1]]) # mask to zone
     
     # Export
@@ -274,7 +258,6 @@ for(zone_input in lf_zone_nums){
       terra::classify(cbind(nums, rcl_ind)) %>% # reclass disturbance codes to binary for each year
       terra::app(which.max.hightie) %>% # get most recent year of disturbance
       terra::classify(cbind(c(seq(1:length(lf_files$year))), lf_files$year))%>% # reclassify index values to years
-      #terra::classify(cbind(NAValue,-99))  %>% # set no data values = -99 for year
       terra::mask(tile_r_mask[[1]]) # mask to zone
     
     # Export tiles
@@ -315,11 +298,9 @@ for(zone_input in lf_zone_nums){
                           pattern = "ind",
                           full.names = TRUE)
   
-  # Read in tiles as vrt and mask to zone
-  lf_fire_years <- terra::vrt(fire_tiles,  glue('{tmp_dir}/lf_fire.vrt'), overwrite = TRUE) #%>%
-    #terra::crop(lf_zone, mask = TRUE)
-  lf_ind_years <- terra::vrt(ind_tiles, glue('{tmp_dir}/lf_ind.vrt'), overwrite = TRUE) #%>%
-    #terra::crop(lf_zone, mask = TRUE)
+  # Read in tiles as vrt
+  lf_fire_years <- terra::vrt(fire_tiles,  glue('{tmp_dir}/lf_fire.vrt'), overwrite = TRUE) 
+  lf_ind_years <- terra::vrt(ind_tiles, glue('{tmp_dir}/lf_ind.vrt'), overwrite = TRUE) 
   
   # Reclass to binary 
   #----------------------------------------_---#
@@ -369,8 +350,7 @@ for(zone_input in lf_zone_nums){
   # for existing disturbance layer: 
   # fire code: 1
   # slow loss code: 2
-  NAValue_year <- 99
-  
+
   dist_year <- terra::merge(lf_fire_years, lf_ind_years) %>% # merge fire and slow loss 
     terra::app(function(x) model_year - x ) %>% # calculate years since disturbance 
     terra::classify(cbind(NAValue,NAValue_year)) %>% # set no data values
@@ -382,7 +362,7 @@ for(zone_input in lf_zone_nums){
   
   gc()
   
-  NAValue_code <- 0
+  
   
   dist_code <- terra::merge(lf_fire_binary, lf_ind_binary) %>% # merge fire and slow loss
     terra::classify(cbind(NAValue, NAValue_code)) %>% # set no data values

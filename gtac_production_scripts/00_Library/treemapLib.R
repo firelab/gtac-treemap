@@ -106,6 +106,47 @@ mode <- function(x, na.rm){
   which.max(tabulate(x))
 }
 
+# Canonical list of valid Landfire zones for TreeMap CONUS workflows.
+# Zone 11 is intentionally omitted because it does not exist.
+LF_VALID_ZONE_NUMS <- c(1:10, 12:66, 98, 99)
+
+#' Resolve Zones to Run from User Input
+#'
+#' Shared helper for target-data-prep scripts to normalize and validate
+#' `zones_to_run` against available Landfire zone ids.
+#'
+#' @param zones_to_run Character `"all"` or a vector/list of zone numbers.
+#' @param valid_zone_nums Vector of valid zone numbers available for the run.
+#' @param arg_name Name of the user input argument for error messaging.
+#' @param valid_name Name of the valid-zone object for error messaging.
+#'
+#' @return A vector of validated zone numbers to process.
+#' @export
+resolve_zones_to_run <- function(zones_to_run,
+                                 valid_zone_nums = LF_VALID_ZONE_NUMS,
+                                 arg_name = "zones_to_run",
+                                 valid_name = "lf_zone_nums") {
+
+  if (identical(zones_to_run, "all")) {
+    return(valid_zone_nums)
+  }
+
+  if (is.list(zones_to_run) || is.vector(zones_to_run)) {
+    zones_list <- unlist(zones_to_run, use.names = FALSE)
+    missing_zones <- setdiff(zones_list, valid_zone_nums)
+
+    if (length(missing_zones) > 0) {
+      stop(glue::glue(
+        "{arg_name} contains zone numbers not found in {valid_name}: {paste(missing_zones, collapse = ', ')}"
+      ))
+    }
+
+    return(zones_list)
+  }
+
+  stop(glue::glue("{arg_name} must be 'all' or a vector of zone numbers"))
+}
+
 #' Resolve Required Input from Argument, Global, or Default
 #'
 #' Returns an explicit argument value when provided, otherwise falls back to a

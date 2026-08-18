@@ -20,12 +20,27 @@
 
 targetDataProjectInputs <- function(year_input,
                                     study_area,
-                                    project_name = glue::glue('{year_input}_Production'),
+                                    project_name = NULL,
+                                    target_data_version = NULL,
                                     start_year = 1999,
                                     end_year = year_input,
                                     home_dir = NULL,
                                     data_dir = NULL
                                     ) {
+
+  project_name <- resolve_required_input(
+    value = project_name,
+    arg_name = "project_name",
+    caller_name = "targetDataProjectInputs",
+    default = glue::glue('{year_input}_Production')
+  )
+
+  target_data_version <- resolve_required_input(
+    value = target_data_version,
+    arg_name = "target_data_version",
+    caller_name = "targetDataProjectInputs",
+    default = glue::glue('v{year_input}')
+  )
 
   home_dir <- resolve_required_input(
     value = home_dir,
@@ -48,21 +63,16 @@ targetDataProjectInputs <- function(year_input,
   
   #project name
   project_name <<- project_name 
-  # project_name <- "DistLayerPrep_GTAC_test" #for testing
   
   # target data version
-  target_data_version <<- glue::glue("v{year}")
+  target_data_version <<- target_data_version
   
   # set year range
   start_year <<- start_year
   end_year <<- end_year
   
   ###################################################################
-  
-  # Read in the necessary zone-specific reclassifications
-  # needs data dir to be an environmental variable before the function is called
-  zonal_evt_gp_reclass_path <<- glue::glue("{data_dir}/11_EVG/zonal_evt_gp_reclass_LF2024.csv") 
-  
+   
   #-----------------------------------------------------#
   
   # set landfire version
@@ -194,12 +204,21 @@ targetDataProjectInputs <- function(year_input,
   
   # where version-specific inputs and outputs will live
   project_dir <<- glue::glue('{home_dir}/03_Outputs/07_Projects/{year}/{project_name}/')
-  
-  # Directory where target data lives
-  target_dir <<- glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/")
-  
-  # Directory where masked target data will live
-  target_dir_mask <<- glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/masked/")
+
+  # Define and export target output directories.
+  target_output_dirs <- list(
+    target_dir = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/"),
+    target_dir_mask = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/masked/"),
+    target_dir_eval = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/eval/"),
+    target_dir_layer_comparison = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/eval/Value_Comparison_X_table_Target_Layers/target_layer_vectors/"),
+    target_dir_layer_pixel_counts = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/eval/layer_pixel_counts/"),
+    target_dir_vrts = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/v{year_input}/national_vrts/"), 
+    target_dir_vrt_tifs = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/v{year_input}/national_tifs/")
+
+  )
+
+  list2env(target_output_dirs, envir = environment())
+  list2env(target_output_dirs, envir = .GlobalEnv)
   
   # Directory where EVT_GP remap table will be located
   evt_gp_remap_table_path <<- target_dir_mask
@@ -213,14 +232,11 @@ targetDataProjectInputs <- function(year_input,
   
   # Create all directories
   # ----------------------------------#
-  
-  # target dir
-  if (!file.exists(target_dir)) {
-    dir.create(target_dir, recursive = TRUE)
-  }
-  
-  if(!file.exists(target_dir_mask)) {
-    dir.create(target_dir_mask, recursive = TRUE)
+
+  for (dir_path in unname(target_output_dirs)) {
+    if (!file.exists(dir_path)) {
+      dir.create(dir_path, recursive = TRUE)
+    }
   }
   
   # Do a gut-check print of all paths and variables
@@ -236,6 +252,5 @@ targetDataProjectInputs <- function(year_input,
   message(glue::glue("evc_path: {evc_path}"))
   message(glue::glue("evh_path: {evh_path}"))
   message(glue::glue("evt_path: {evt_path}"))
-  message(glue::glue("zonal_evt_gp_reclass_path: {zonal_evt_gp_reclass_path}"))
 
 }

@@ -1,31 +1,23 @@
 # For each zone:
-# Compare all target layers to make sure they have the same number of pixels, extents match, etc 
+# Compare all target layers to make sure they have the same number of pixels, 
+# extents match, etc 
 
-#################################################################
-# Set Inputs
-#################################################################
-
-# define year
-year_input <- 2023
-
-# define project area
-study_area <- "CONUS"
-
-# which zone to start on?
-lf_zone_num_start <- 1
+###########################################
 
 ################################################################
-# Load Library
+# Set up
 ################################################################
+
+# Load config
+#-------------------------------------------------#
+config_path <- "gtac_production_scripts/01_Target_Data_Prep/00_config.R"
+source(config_path)
 
 # Load TreeMap script library
 #--------------------------------------------------#
 
 # necessary to load this before calling any of the home_dir, fia_dir, or data_dir objects
-
-# load library 
-this_proj = this.path::this.proj()
-lib_path = glue::glue("{this_proj}/gtac_production_scripts/00_Library/treeMapLib.R")
+lib_path = "gtac_production_scripts/00_Library/treeMapLib.R"
 source(lib_path)
 
 
@@ -34,30 +26,25 @@ source(lib_path)
 ###################################################
 
 targetDataProjectInputs(year_input = year_input,
-                        study_area = study_area)
-
-
-# Load the landfire zones 
-lf_zones <- terra::vect(lf_zones_path)
-
-# Reproject the landfire zones to match the desired CRS
-lf_zones<- terra::project(lf_zones, output_crs)
-lf_zone_nums<- sort(lf_zones$ZONE_NUM)
-z = which(lf_zone_num_start==lf_zone_nums)[1] # get index of starting zone
-lf_zone_nums <- lf_zone_nums[z:length(lf_zone_nums)] # list zones to run
+                        study_area = study_area,
+                        project_name = project_name,
+                        target_data_version = target_data_version,
+                        start_year = 1999,
+                        home_dir = home_dir,
+                        data_dir = data_dir
+                        )
 
 # create data frame to hold outputs
 layer_info_all <- data.frame()
 
-# create directory where that data frame will be saved
-dir.create(glue::glue("{target_dir}/eval/layer_pixel_counts/"))
+# Identify zones to run based on inputs
+zones_list <- resolve_zones_to_run(zones_to_run)
 
-for(zone_input in lf_zone_nums){
+
+for(zone_input in zones_list){
  
-  #zone_input = 19 # for testing
   zone_num = zone_input
-  
-
+ 
   message(glue::glue("Checking target layer pixel numbers for zone {zone_input}"))
   targetDataZonalInputs(zone_input)
   
@@ -83,12 +70,12 @@ for(zone_input in lf_zone_nums){
   target_stack <- terra::vrt(layer_fns, filename = glue::glue("{tmp_dir}/target_layers.vrt"), options = "-separate", overwrite = TRUE)
   names(target_stack) = layer_info$name
   
-  message("counting pixel numbers in each layer")
+  message("counting number of px in each layer")
   
   # loop over each layer
   for (i in seq_along(names(target_stack))){
     
-    # count px in each tif and append to data frae
+    # count px in each tif and append to data frame
     r <- target_stack[[i]]
     layer_info$numpx[[i]] <- length(values(r, na.rm=T))
     
@@ -100,13 +87,13 @@ for(zone_input in lf_zone_nums){
   layer_info_all <- rbind(layer_info_all, layer_info)
   
   # write out to file
-  write.csv(layer_info_all, glue::glue('{target_dir}/eval/layer_pixel_counts/px_counts.csv'), row.names = FALSE)
+  write.csv(layer_info_all, glue::glue('{target_dir_layer_pixel_counts}/px_counts.csv'), row.names = FALSE)
   
   # look at data frame; report out if any layers don't have the same # of px   
   
   if(n_distinct(layer_info$numpx) == 1) {
     print(glue::glue("zone {zone_input} - all target layers have the same number of px"))
-  } else if(n_distinct(layer_info$numpx > 1)){
+  } else if(n_distinct(layer_info$numpx) > 1){
     print(layer_info)
     print(glue::glue("zone {zone_input} - target layers have different numbers of pixels, see table"))
     

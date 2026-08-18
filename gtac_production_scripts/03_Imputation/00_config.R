@@ -1,24 +1,16 @@
 ### Imputation Pipeline Configuration File
-# Contains all user-editable hyperparameters and run toggles
+# Contains all user-editable hyperparameters
 
-# 1. RUN TOGGLES
-#-----------------------------------------#
-skip_ModelBuild <- TRUE # TRUE or FALSE; if TRUE, will skip the model building step and will use an existing model version specified in `model_version`
-skip_Imputation <- FALSE
-skip_Evaluation <- FALSE
-skip_ReportGen  <- FALSE
-skip_Assembly   <- FALSE
-
-exportEvalReportStats <- TRUE
-override_zonal_params <- FALSE
-
-# 2. RUN SPECIFICATIONS
+# 1. RUN SPECIFICATIONS
 #-----------------------------------------#
 year_input <- 2023
 zones_list <- c(34)
 eval_type_list <- c("TargetLayerComparison", "CV")
 
-# 3. PROJECT INPUTS
+exportEvalReportStats <- TRUE
+override_zonal_params <- FALSE
+
+# 2. PROJECT INPUTS
 #-----------------------------------------#
 #project_name <- glue::glue("{year_input}_Production")
 project_name <- glue::glue("{year_input}_Production_rerun_w2022model_z34_TEST")
@@ -26,14 +18,16 @@ output_name <- project_name
 target_data_version <- glue::glue("v{year_input}")
 ref_data_version <- "v2022"
 
-# 4. MODEL SPECIFICATIONS
+# 3. MODEL SPECIFICATIONS
 #-----------------------------------------#
 model_year <- 2022
 model_version <- "2022_Production_newXtable"
 model_version_name <- "2022_Production"
-model_path <- NA
+model_path <- NA # If NA, will use the default model path based on model_year and model_version_name. If a path is provided, will use that path instead of the default path.
+model_set_seed <- TRUE # TRUE or FALSE; if TRUE, will set a seed for reproducibility of the model build step. If FALSE, will not set a seed and will produce a different model each time the model build step is run.
+model_seed_value <- 2024 # Model seed value if model_set_seed is TRUE. If model_set_seed is FALSE, this value will be ignored.
 
-# 5. GEOSPATIAL & VARIABLES
+# 4. GEOSPATIAL & VARIABLES
 #-----------------------------------------#
 dist_layer_type <- "LF"
 default_crs_name <- "lf230_crs"
@@ -56,12 +50,12 @@ attributevars <- c("BALIVE", "GSSTK", "QMD", "SDIsum", "CANOPYPCT",
                    "CARBON_D", "CARBON_L", "CARBON_DOWN_DEAD", 
                    "TPA_DEAD", "TPA_LIVE")
 
-# 6. TEST APPLICATION (Zonal optional overrides)
+# 5. TEST APPLICATION (Zonal optional overrides)
 #-----------------------------------------#
 aoi_path <- NA
 aoi_name <- NA
 
-# 7. INTERNAL PIPELINE GUARDS
+# 6. INTERNAL PIPELINE GUARDS
 #-----------------------------------------#
 # Exclude runner-only script path/runtime objects from saved project and zonal env files.
 saved_env_exclusions <- c(

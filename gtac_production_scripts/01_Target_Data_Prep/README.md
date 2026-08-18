@@ -77,13 +77,15 @@ The current target prep scripts are configured at script level and through helpe
 
 The current `targetDataProjectInputs(...)` signature is:
 
-`targetDataProjectInputs(year_input, study_area, project_name = glue::glue('{year_input}_Production'), start_year = 1999, end_year = year_input, home_dir = NULL, data_dir = NULL)`
+`targetDataProjectInputs(year_input, study_area, project_name = NULL, target_data_version = NULL, start_year = 1999, end_year = year_input, home_dir = NULL, data_dir = NULL)`
 
 Behavior notes:
 
-1. `home_dir` and `data_dir` can be passed explicitly; otherwise the function resolves existing globals and falls back to `home_dir/01_Data/` for `data_dir`.
-2. Paths for Landfire vegetation differ by year family (2020 to 2023 vs 2024+), and this logic is encoded in `targetDataProjectInputs.R`.
-3. The disturbance and climate scripts currently include their own local run controls and assume stage-1 zonal masks exist.
+1. Input precedence follows explicit argument, then same-named global, then computed default (when defined).
+2. `project_name` defaults to `{year_input}_Production` and `target_data_version` defaults to `v{year_input}` only when neither explicit arguments nor globals are provided.
+3. `home_dir` and `data_dir` can be passed explicitly; otherwise the function resolves existing globals and falls back to `home_dir/01_Data/` for `data_dir`.
+4. Paths for Landfire vegetation differ by year family (2020 to 2023 vs 2024+), and this logic is encoded in `targetDataProjectInputs.R`.
+5. The disturbance and climate scripts currently include their own local run controls and assume stage-1 zonal masks exist.
 
 ### What Each Stage Produces
 

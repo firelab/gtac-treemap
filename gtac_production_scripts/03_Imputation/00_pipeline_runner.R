@@ -2,10 +2,30 @@
 rm(list = ls())
 gc()
 
+# User inputs
+# =======================================================
 
-#################################################################
-# Control script INPUTS
-#################################################################
+# Runner stage controls (preferred location)
+# ------------------------------------------
+# These toggles standardize orchestration control in the pipeline runner.
+run_stage_setup_project_env <- TRUE
+run_stage_setup_zonal_env <- TRUE
+run_stage_model_build <- TRUE
+run_stage_imputation <- TRUE
+run_stage_assemble_imputation <- TRUE
+run_stage_evaluation <- TRUE
+run_stage_report_generation <- TRUE
+run_stage_assemble_attribute <- TRUE
+
+# Optional evaluation sub-stage toggles.
+run_eval_target_layer_comparison <- TRUE
+run_eval_cv <- TRUE
+run_eval_oob_manual <- TRUE
+
+#=======================================================================
+
+# Script inputs
+#------------------------------------------------------------------
 
 # Imputation scripts
 config_script <- "gtac_production_scripts/03_Imputation/00_config.R"
@@ -59,6 +79,25 @@ if (!requireNamespace("glue", quietly = TRUE)) {
 # Load pipeline configuration after minimal bootstrap dependencies are available
 source(config_script)
 
+# Apply optional evaluation sub-stage filtering.
+allowed_eval_type_flags <- c(
+  TargetLayerComparison = isTRUE(run_eval_target_layer_comparison),
+  OOB_manual = isTRUE(run_eval_oob_manual),
+  CV = isTRUE(run_eval_cv)
+)
+eval_type_list <- intersect(eval_type_list, names(allowed_eval_type_flags)[allowed_eval_type_flags])
+
+message("Effective runner stage controls:")
+message(glue::glue("  setup_project_env: {run_stage_setup_project_env}"))
+message(glue::glue("  setup_zonal_env: {run_stage_setup_zonal_env}"))
+message(glue::glue("  model_build: {run_stage_model_build}"))
+message(glue::glue("  imputation: {run_stage_imputation}"))
+message(glue::glue("  assemble_imputation: {run_stage_assemble_imputation}"))
+message(glue::glue("  evaluation: {run_stage_evaluation}"))
+message(glue::glue("  report_generation: {run_stage_report_generation}"))
+message(glue::glue("  assemble_attribute: {run_stage_assemble_attribute}"))
+message(glue::glue("  eval_type_list after runner filters: {paste(eval_type_list, collapse = ', ')}"))
+
 ##############################################################################
 # Do the work
 ##############################################################################
@@ -68,7 +107,11 @@ ptm_start <- Sys.time() # Processing time: Start
 message(paste0("Running imputation preparation for year: ", year_input))
 
 # PASS variables to `01_setup_project_env.R` to SET project directory for each year
-source(projectInput_script) # calls TreeMap Library and installs any necessary packages
+if (isTRUE(run_stage_setup_project_env)) {
+  source(projectInput_script) # calls TreeMap Library and installs any necessary packages
+} else {
+  stop("run_stage_setup_project_env must be TRUE for this runner. Project environment setup is required.")
+}
 
 # LOOP by zones 
 for (zone_input in zones_list){
@@ -100,6 +143,12 @@ for (zone_input in zones_list){
     load(expected_zonal_env)
     restore_runner_script_paths()
   } else {
+    if (!isTRUE(run_stage_setup_zonal_env)) {
+      stop(glue::glue(
+        "run_stage_setup_zonal_env is FALSE, but zonal params for zone {zone_input} must be built or refreshed. Set run_stage_setup_zonal_env <- TRUE."
+      ))
+    }
+
     if (override_zonal_params) {
       message(glue::glue('override_zonal_params is TRUE. Rebuilding zonal params for zone {zone_input}.'))
     } else {
@@ -134,24 +183,29 @@ for (zone_input in zones_list){
     stop(glue::glue('Zonal output_name mismatch for zone {zone_input}. Expected {expected_output_name}, found {output_name}. Set override_zonal_params <- TRUE to rebuild.'))
   }
 
-  if(skip_ModelBuild == FALSE) {
+  if (isTRUE(run_stage_model_build)) {
     # SOURCE script 01 to build the imputation model for each zone
     message(paste0("Building imputation model for zone: ", zone_input))
     source(buildImputation_script)
   } else {
     message("---------------------------------------------------------------------------")
-    message("Skipping model building as `skip_ModelBuild` was set to TRUE. Moving to imputation...")
+    message("Skipping model building as `run_stage_model_build` was set to FALSE. Moving to imputation...")
   }
   
-  if (skip_Imputation == FALSE){
+  if (isTRUE(run_stage_imputation)) {
     
     # SOURCE script 02 to run the imputation model for each zone
     message(paste0("Applying imputation model for zone: ", zone_input))
     source(runImputation_script)
     
     # SOURCE script 03 to assemble the imputation outputs tiles into a single raster
-    message(paste0("Assembling imputation tiles into final imputation raster for zone: ", zone_input))
-    source(assembleImputation_script)
+    if (isTRUE(run_stage_assemble_imputation)) {
+      message(paste0("Assembling imputation tiles into final imputation raster for zone: ", zone_input))
+      source(assembleImputation_script)
+    } else {
+      message("---------------------------------------------------------------------------")
+      message("Skipping raster assembly as `run_stage_assemble_imputation` was set to FALSE.")
+    }
     
     #############################################################################
     message(paste0("Imputation complete for zone: ", zone_input, ". Moving to evaluation..."))
@@ -159,7 +213,7 @@ for (zone_input in zones_list){
     message("---------------------------------------------------------------------------")
   } else {
     message("---------------------------------------------------------------------------")
-    message("Skipping imputation as `skip_Imputation` was set to TRUE. Moving to evaluation...")
+    message("Skipping imputation as `run_stage_imputation` was set to FALSE. Moving to evaluation...")
   }
   
   ############################################################## 
@@ -168,7 +222,7 @@ for (zone_input in zones_list){
   
   ptm_zone_eval <- Sys.time()
   
-  if (skip_Evaluation == FALSE){
+  if (isTRUE(run_stage_evaluation)) {
     # SOURCE eval scripts: 
     
     # NOTE: OOB Model evaluation is done by default in the 01_build_imputation step.
@@ -192,12 +246,15 @@ for (zone_input in zones_list){
     }
   } else {
     message("---------------------------------------------------------------------------")
-    message("Skipping evaluation as `skip_Evaluation` was set to TRUE. Moving to report generation...")
+    message("Skipping evaluation as `run_stage_evaluation` was set to FALSE. Moving to report generation...")
   }
   
-  if (skip_ReportGen == FALSE) {
+  if (isTRUE(run_stage_report_generation)) {
     # SOURCE eval report generator
     message("Generating evaluation reports...")
+    if (length(eval_type_list) == 0) {
+      message("No evaluation types enabled after runner filters. Skipping report generation loop.")
+    }
     # SOURCE eval report generator
     # For each evaluation type specified
     for (i in seq_along(eval_type_list)) {
@@ -211,7 +268,7 @@ for (zone_input in zones_list){
   }
   } else {
     message("---------------------------------------------------------------------------")
-    message("Skipping evaluation report generation as `skip_ReportGen` was set to TRUE.")
+    message("Skipping evaluation report generation as `run_stage_report_generation` was set to FALSE.")
   }
 
   
@@ -222,12 +279,12 @@ for (zone_input in zones_list){
   # Assemble attribute layers
   #############################################################
   
-  if (skip_Assembly == FALSE){
+  if (isTRUE(run_stage_assemble_attribute)) {
     message("Assembling attribute layers...")
     source(assembleAttribute_script)
   } else {
     message("---------------------------------------------------------------------------")
-    message("Skipping layer assembly as `skip_Assembly` was set to TRUE.")
+    message("Skipping layer assembly as `run_stage_assemble_attribute` was set to FALSE.")
   }
   
   
@@ -245,6 +302,8 @@ for (zone_input in zones_list){
   rm(list=setdiff(ls(), c("year_input",
                           "zones_list",
                           "eval_type_list",
+                          "runner_script_paths",
+                          "restore_runner_script_paths",
                           "config_script",
                           "projectInput_script",
                           "zoneInput_script",
@@ -260,11 +319,17 @@ for (zone_input in zones_list){
                           "project_name",
                           "override_zonal_params",
                           "ptm_start",
-                          "skip_ModelBuild",
-                          "skip_Imputation",
-                          "skip_Evaluation",
-                          "skip_ReportGen",
-                          "skip_Assembly",
+                          "run_stage_setup_project_env",
+                          "run_stage_setup_zonal_env",
+                          "run_stage_model_build",
+                          "run_stage_imputation",
+                          "run_stage_assemble_imputation",
+                          "run_stage_evaluation",
+                          "run_stage_report_generation",
+                          "run_stage_assemble_attribute",
+                          "run_eval_target_layer_comparison",
+                          "run_eval_oob_manual",
+                          "run_eval_cv",
                           "exportEvalReportStats")))
   gc()
   
