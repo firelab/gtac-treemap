@@ -6,20 +6,20 @@ This document tracks known bugs, gotchas, tricky edge cases, and their correspon
 
 - Symptoms:
 	- Warning from `read.table`/`read.csv`: `invalid input found on input connection` while reading `//afssxgtacnas104/TreeMap/01_Data/02_Landfire/metadata/LF_zones_all_byStudyArea.csv`.
-	- Failures surfaced in `01_Target_Data_Prep` runs when zone metadata or zonal reclass tables were read directly from CSV.
+	- Failures surfaced in `02_Target_Data_Prep` runs when zone metadata or zonal reclass tables were read directly from CSV.
 - Root cause:
 	- UNC-hosted CSV files can include encoding artifacts or embedded NUL bytes, and base CSV readers fail intermittently on those inputs.
 	- Re-reading fragile CSV sources for each zonal script increases exposure to parser failures.
 - Fix implemented:
-	- In `gtac_production_scripts/00_Library/treemapLib.R`:
+	- In `production/00_Library/treemapLib.R`:
 		- Expanded `read_resilient_csv()` retry sequence to include `data.table::fread` fallbacks.
 		- Added `read_csv_with_rds_cache()` to prefer cached `.rds` and rebuild from resilient CSV read when needed.
 		- Added `convert_csv_to_rds_safe()` to explicitly force one-time CSV -> RDS conversion.
-	- In `gtac_production_scripts/01_Target_Data_Prep/targetDataProjectInputs.R`:
+	- In `production/02_Target_Data_Prep/targetDataProjectInputs.R`:
 		- Added `zone_metadata_rds_path` next to `zone_metadata_path`.
-	- In `gtac_production_scripts/01_Target_Data_Prep/targetDataZonalInputs.R`:
+	- In `production/02_Target_Data_Prep/targetDataZonalInputs.R`:
 		- Switched zone metadata loading to `read_csv_with_rds_cache()` with required-column validation.
-	- In `gtac_production_scripts/01_Target_Data_Prep/01_crop_and_mask_LF_data_by_zone.R`:
+	- In `production/02_Target_Data_Prep/01_crop_and_mask_LF_data_by_zone.R`:
 		- Switched zonal reclass CSV read to `read_resilient_csv()`.
 - Follow-up:
 	- For known-problem CSVs on shared storage, run `convert_csv_to_rds_safe(...)` once and point downstream scripts to the RDS-first loader.
@@ -30,7 +30,7 @@ This document tracks known bugs, gotchas, tricky edge cases, and their correspon
 	- Error during target-data setup: `Failed to evaluate glue component {data_dir}`.
 	- Nested cause: `promise already under evaluation: recursive default argument reference or earlier problems?`
 - Root cause:
-	- Self-referential default arguments in `gtac_production_scripts/01_Target_Data_Prep/targetDataProjectInputs.R`:
+	- Self-referential default arguments in `production/02_Target_Data_Prep/targetDataProjectInputs.R`:
 		- `home_dir = home_dir`
 		- `data_dir = data_dir`
 	- When `data_dir` is first forced by `glue::glue("{data_dir}...")`, R attempts to evaluate the default promise that references itself.
@@ -53,13 +53,13 @@ This document tracks known bugs, gotchas, tricky edge cases, and their correspon
 - Root cause:
 	- The metadata CSV on shared storage can contain encoding/NUL-byte artifacts (commonly from spreadsheet re-exports), which causes base `read.csv`/`read.table` to fail on first read.
 - Fix implemented:
-	- In `gtac_production_scripts/00_Library/treeMapLib.R`:
+	- In `production/00_Library/treeMapLib.R`:
 		- Added reusable `read_resilient_csv()` (encoding/NUL-aware retry reader).
 		- Added reusable `validate_required_columns()` schema guard.
-	- In `gtac_production_scripts/03_Imputation/01_setup_project_env.R`:
+	- In `production/03_Imputation/01_setup_project_env.R`:
 		- Added `zone_metadata_rds_path` and preflight creation of `LF_zones_all_byStudyArea.rds` from CSV when missing.
 		- Updated required input checks to require the RDS path for downstream stability.
-	- In `gtac_production_scripts/03_Imputation/02_setup_zonal_env.R`:
+	- In `production/03_Imputation/02_setup_zonal_env.R`:
 		- Switched to RDS-first loading (`readRDS`) with CSV fallback through `read_resilient_csv()` and auto-save to RDS.
 		- Kept explicit required-column validation for `ZONE_NUM` and `STUDY_AREA`.
 	- Data migration:
@@ -77,7 +77,7 @@ This document tracks known bugs, gotchas, tricky edge cases, and their correspon
 	- Mosaic export used `INT2S`, but imputation IDs exceeded signed 16-bit range.
 	- Output directory creation did not suppress existing-directory warnings.
 - Fix implemented:
-	- In `gtac_production_scripts/03_Imputation/05_mosaic_zonal_imputation_rasters_and_build_raster_attribute_table.R`:
+	- In `production/03_Imputation/05_mosaic_zonal_imputation_rasters_and_build_raster_attribute_table.R`:
 		- Added pre-validation of raster readability and skipped unreadable files with messages.
 		- Switched mosaic output datatype to `INT4S`.
 		- Set `dir.create(..., showWarnings = FALSE)` for idempotent reruns.
