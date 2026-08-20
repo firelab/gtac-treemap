@@ -197,7 +197,8 @@ targetDataProjectInputs <- function(year_input,
     file_pattern <<- study_area
   } else {message("enter a valid field for 'study_area'. Options are: 'CONUS', 'HI', 'AK'")}
   
-  
+  # Build full path to zonal EVT GP reclassifications
+  zonal_evt_gp_reclass_path <<- glue::glue("{home_dir}/{zonal_evt_gp_reclass_path_base}")
   
   # Export data directories
   #----------------------------------------------------#
@@ -220,9 +221,15 @@ targetDataProjectInputs <- function(year_input,
   list2env(target_output_dirs, envir = environment())
   list2env(target_output_dirs, envir = .GlobalEnv)
   
-  # Directory where EVT_GP remap table will be located
-  evt_gp_remap_table_path <<- target_dir_mask
-  
+  # Build vars dependent on on target output dirs:
+  dependent_output_dirs <- list(
+    evt_gp_remap_table_path = target_dir_mask,
+    target_dir_layer_comparison_plots = glue::glue("{target_dir_layer_comparison}/plots/")
+  )
+  list2env(dependent_output_dirs, envir = environment())
+  list2env(dependent_output_dirs, envir = .GlobalEnv)
+
+
   # Make RDS of input parameters used
   #---------------------------------------------------------#
   
@@ -241,6 +248,7 @@ targetDataProjectInputs <- function(year_input,
   
   # Do a gut-check print of all paths and variables
   message("Target Data Project Inputs:")
+  message(glue::glue("zones to run: {zones_to_run}"))
   message(glue::glue("home_dir: {home_dir}"))
   message(glue::glue("data_dir: {data_dir}"))
   message(glue::glue("project_dir: {project_dir}"))
@@ -252,5 +260,7 @@ targetDataProjectInputs <- function(year_input,
   message(glue::glue("evc_path: {evc_path}"))
   message(glue::glue("evh_path: {evh_path}"))
   message(glue::glue("evt_path: {evt_path}"))
+  message(glue::glue("zonal_evt_gp_reclass_path: {zonal_evt_gp_reclass_path}"))
+  message(glue::glue("overwrite target layers: {overwrite_target_layers}"))
 
 }

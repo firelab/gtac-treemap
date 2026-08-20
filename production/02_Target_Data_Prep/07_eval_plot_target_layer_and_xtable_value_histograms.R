@@ -42,12 +42,27 @@ read_combined_sample_vector <- function(sample_name) {
   sample_paths <- list.files(
     target_dir_layer_comparison,
     recursive = TRUE,
-    pattern = paste0("^", sample_name, "\\\\.rds$"),
+    pattern = paste0("^", sample_name, "\\.rds$"),
     full.names = TRUE
   )
 
   if (length(sample_paths) == 0) {
-    stop(glue::glue("No sample vectors found for '{sample_name}' under {target_dir_layer_comparison}"))
+    available_samples <- list.files(
+      target_dir_layer_comparison,
+      recursive = TRUE,
+      pattern = "\\.rds$",
+      full.names = FALSE
+    )
+
+    available_msg <- if (length(available_samples) > 0) {
+      paste(head(available_samples, 10), collapse = ", ")
+    } else {
+      "No .rds files found"
+    }
+
+    stop(glue::glue(
+      "No sample vectors found for '{sample_name}' under {target_dir_layer_comparison}. Available samples: {available_msg}"
+    ))
   }
 
   unlist(lapply(sample_paths, readRDS), use.names = FALSE)

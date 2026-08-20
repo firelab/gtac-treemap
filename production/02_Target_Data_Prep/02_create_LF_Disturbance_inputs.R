@@ -31,6 +31,7 @@ source(config_path)
 # 2) TreeMap Library 
 lib_path = "production/00_Library/treeMapLib.R"
 source(lib_path)
+source("production/00_Library/lineageLib.R")
 
 # 3) Script-level functions
 source("production/02_Target_Data_Prep/targetDataProjectInputs.R")
@@ -44,9 +45,11 @@ targetDataProjectInputs(year_input = year_input,
                         home_dir = home_dir,
                         data_dir = data_dir)
 
-
 # 5) Identify zones to run based on inputs
 zones_list <- resolve_zones_to_run(zones_to_run)
+
+# CRS target for gated reprojection and QA checks
+target_crs <- output_crs
 
 # Load Landfire disturbance data
 #-----------------------------------------------------#
@@ -55,7 +58,7 @@ zones_list <- resolve_zones_to_run(zones_to_run)
 lf_zones <- terra::vect(lf_zones_path)
 
 # Reproject the landfire zones to match the desired CRS
-lf_zones<- terra::project(lf_zones, output_crs)
+lf_zones <- project_if_needed(lf_zones, target_crs)
 
 message("Identifying landfire disturbance data to load")
 
@@ -77,14 +80,13 @@ lf_files %<>%
 # lf_files$path
 # terra::rast(lf_files[25,1])
 
-#message("Loading landfire data as VRT")
-lf_dist <- terra::vrt(lf_files$path, filename = glue::glue("{tmp_dir}/lf_dist.vrt"), options = "-separate", overwrite = TRUE)
-
-#inspect
-#lf_dist[[20:25]]
+# VRT is created per-zone after targetDataZonalInputs(), because tmp_dir is
+# cleared there and would otherwise delete a prebuilt VRT path.
 
 ##### Get change codes to reclassify
 ##############################################################
+
+message("Setting up reclassification")
 
 # field info in metadata: https://apps.fs.usda.gov/fsgisx01/rest/services/RDW_Landfire/US_Disturbance_v200/ImageServer/info/metadata
 # for landfire: classes of change are denoted by middle digit
@@ -109,7 +111,6 @@ lf_dist <- terra::vrt(lf_files$path, filename = glue::glue("{tmp_dir}/lf_dist.vr
 fire_codes <- c(seq(10,15,1), seq(17,234,1), seq(470,504,1), seq(770,804, 1), seq(970,1002,1)) 
 ind_codes <- c(seq(540,564,1), seq(840,854,1), seq(861, 863, 1), seq(1040,1062,1))
 
-
 # Create matrices for reclassifying
 #---------------------------------------------#
 
@@ -124,12 +125,23 @@ rcl_fire <- nums
 rcl_ind <- nums
 
 # replace fire codes with 1, all others with na
-rcl_fire[rcl_fire %in% fire_codes] <- 1 # fire code: 1
-rcl_fire[rcl_fire !=1] <- NAValue
+fire_code = 1
+rcl_fire[rcl_fire %in% fire_codes] <- fire_code 
+rcl_fire[rcl_fire !=fire_code] <- NAValue
+rcl_fire_matrix <- cbind(nums, rcl_fire)
 
 # replace ind codes with 2, all others with na
-rcl_ind[rcl_ind %in% ind_codes] <- 2 # not-fire code: 2
-rcl_ind[rcl_ind != 2] <- NAValue
+ind_code = 2
+rcl_ind[rcl_ind %in% ind_codes] <- ind_code 
+rcl_ind[rcl_ind != ind_code] <- NAValue
+rcl_ind_matrix <- cbind(nums, rcl_ind)
+
+# reclass matrices for tiles
+rcl_index_to_year <- cbind(c(seq(1:length(lf_files$year))), lf_files$year)
+fire_years_reclass <- cbind(year_list, fire_code)
+ind_years_reclass <- cbind(year_list, ind_code)
+na_value_year_rcl <- cbind(c(NAValue, NAValue_year))
+na_value_code_rcl <- cbind(c(NAValue, NAValue_code))
 
 #####################################################
 # Prep Landfire Disturbance - by zone
@@ -141,6 +153,13 @@ for(zone_input in zones_list){
   
   message(glue::glue("Creating disturbance layers for zone {zone_input}"))
   targetDataZonalInputs(zone_input)
+
+  # Build a fresh shared VRT for this zone after tmp_dir reset.
+  lf_dist_vrt_path <- glue::glue("{tmp_dir}/lf_dist.vrt")
+  lf_dist <- terra::vrt(lf_files$path,
+                        filename = lf_dist_vrt_path,
+                        options = "-separate",
+                        overwrite = TRUE)
   
   tic()
   
@@ -148,10 +167,8 @@ for(zone_input in zones_list){
   #----------------------------------------------------#
   lf_zone <- lf_zones[lf_zones$ZONE_NUM == zone_input,]
   
-  
   # Make tiles
   #----------------------------------------------------#
-  
   message("making tiles")
   
   # how big is the zone? 
@@ -171,9 +188,11 @@ for(zone_input in zones_list){
   agg[] <- 1:ncell(agg)
   
   # inspect tiles
-  plot(agg)
-  plot(lf_zone, add = TRUE, main = glue::glue('tiles for zone {zone_num}'))
-  
+  if(visualize_tiles){
+    plot(agg)
+    plot(lf_zone, add = TRUE, main = glue::glue('tiles for zone {zone_num}'))
+  }
+
   # subset the raster and create temporary files
   # tiles with only NA values are omitted
   # the function returns file names for the temporary files
@@ -189,23 +208,39 @@ for(zone_input in zones_list){
   #---------------------------------------------------------------#
   message("Looping over tiles: Getting most recent year of change from Landfire stack")
   
-  # set up dopar
-  cl <- makeCluster(ncores, outfile = glue::glue("{tmp_dir}/cl_report.txt"))
-  registerDoParallel(cl)
-  #registerDoSEQ() # option to register sequentially - for testing
-  
-  # load packages to each cluster
-  clusterCall(cl, function(){
-    library(tidyverse);
-    library(glue);
-    library(terra)
-  })
-  
-  # foreach loop dopar over tiles
-  f <- foreach(i = 1:length(tiles),
-               .packages= c("tidyverse", "terra", "doParallel", "foreach", "glue"),
-               .export=c("lf_files", "lf_zone", "tmp_dir")
-  ) %dopar% {
+  cl <- NULL
+  tryCatch({
+    # set up dopar
+    cl <- makeCluster(ncores, outfile = glue::glue("{tmp_dir}/cl_report.txt"))
+    registerDoParallel(cl)
+    #registerDoSEQ() # option to register sequentially - for testing
+    
+    # load packages to each cluster
+    clusterCall(cl, function(){
+      library(tidyverse);
+      library(glue);
+      library(terra)
+    })
+
+    # preflight shared VRT access on each worker and keep a worker-local handle
+    worker_vrt_ready <- clusterCall(cl, function(vrt_path) {
+      r <- terra::rast(vrt_path)
+      if (terra::nlyr(r) < 1) {
+        stop(glue::glue("VRT opened but has no layers: {vrt_path}"))
+      }
+      assign(".lf_dist_worker", r, envir = .GlobalEnv)
+      TRUE
+    }, lf_dist_vrt_path)
+
+    if (!all(unlist(worker_vrt_ready))) {
+      stop(glue::glue("One or more workers could not open shared VRT path: {lf_dist_vrt_path}"))
+    }
+    
+    # foreach loop dopar over tiles
+    f <- foreach(i = 1:length(tiles),
+                 .packages= c("terra", "magrittr", "glue"),
+                 .export=c("tmp_dir", "rcl_fire_matrix", "rcl_ind_matrix", "rcl_index_to_year")
+    ) %dopar% {
     
     # for testing
     #i = 1
@@ -218,13 +253,12 @@ for(zone_input in zones_list){
       terra::trim(value = NA)
     
     # read landfire data as vrt
-    lf_dist <- terra::vrt(lf_files$path, filename = glue::glue("{tmp_dir}/lf_dist.vrt"), options = "-separate", overwrite = TRUE)
+    #lf_dist <- terra::vrt(lf_files$path, filename = glue::glue("{tmp_dir}/lf_dist.vrt"), options = "-separate", overwrite = TRUE)
     
     # Crop landfire disturbance layers to tile
     #---------------------------------------------#
-    tile_r <- terra::crop(lf_dist, tile)
-    tile_r_mask <- terra::classify(tile_r, cbind(-9999, NA))
-    rm(lf_dist)
+    tile_r <- terra::crop(.lf_dist_worker, tile)
+    tile_r_mask <- terra::classify(tile_r[[1]], cbind(-9999, NA))
     
     
     # Prep Landfire fire layers
@@ -232,10 +266,10 @@ for(zone_input in zones_list){
     # get year of most recent fire
     lf_fire_years_tile <- 
       tile_r %>%
-      terra::classify(cbind(nums, rcl_fire)) %>% # reclass fire codes to binary indicator for each year
+      terra::classify(rcl_fire_matrix) %>% # reclass fire codes to binary indicator for each year
       terra::app(which.max.hightie) %>% # get most recent year
-      terra::classify(cbind(c(seq(1:length(lf_files$year))), lf_files$year)) %>% # reclassify index values to years
-      terra::mask(tile_r_mask[[1]]) # mask to zone
+      terra::classify(rcl_index_to_year) %>% # reclassify index values to years
+      terra::mask(tile_r_mask) # mask to zone
     
     # Export
     #---------------------------------------#
@@ -255,10 +289,10 @@ for(zone_input in zones_list){
     # get year of most recent insect and disease
     lf_ind_years_tile <- 
       tile_r %>%
-      terra::classify(cbind(nums, rcl_ind)) %>% # reclass disturbance codes to binary for each year
+      terra::classify(rcl_ind_matrix) %>% # reclass disturbance codes to binary for each year
       terra::app(which.max.hightie) %>% # get most recent year of disturbance
-      terra::classify(cbind(c(seq(1:length(lf_files$year))), lf_files$year))%>% # reclassify index values to years
-      terra::mask(tile_r_mask[[1]]) # mask to zone
+      terra::classify(rcl_index_to_year)%>% # reclassify index values to years
+      terra::mask(tile_r_mask) # mask to zone
     
     # Export tiles
     #---------------------------------------#
@@ -269,13 +303,18 @@ for(zone_input in zones_list){
                 overwrite = TRUE)
     
     # remove unused files
-    rm(lf_ind_years_tile)
-    #rm(tile, tile_r)
+    rm(lf_ind_years_tile, tile, tile_r)
+    
     gc()
     
-    #stopCluster(cl)
-    
-  } # end loop over tiles
+    } # end loop over tiles
+  },
+  finally = {
+    if (!is.null(cl)) {
+      try(stopCluster(cl), silent = TRUE)
+    }
+    registerDoSEQ()
+  })
   
   
   #############################################
@@ -285,8 +324,24 @@ for(zone_input in zones_list){
   message("merging tiles to zone")
   
   # load forest mask
-  zmask <- terra::rast(glue::glue('{target_dir_mask_z}/evt_gp_remap.tif')) %>%
-    terra::project(output_crs)
+  zmask_path <- glue::glue('{target_dir_mask_z}/evt_gp_remap.tif')
+  zmask_source <- terra::rast(zmask_path)
+  zmask <- project_if_needed(zmask_source, target_crs)
+
+  inherited_mask_tags <- extract_metag_kv(zmask_source)
+
+  disturbance_lineage_tags <- build_common_tm_lineage_tags(
+    stage = "02_Target_Data_Prep",
+    script_name = "02_create_LF_Disturbance_inputs.R",
+    year_input = year_input,
+    study_area = study_area,
+    zone_input = zone_input,
+    inherited_tags = inherited_mask_tags,
+    extra_tags = c(
+      glue::glue("TM_MASK_SOURCE={zmask_path}"),
+      glue::glue("TM_MASK_SOURCE_LAYER=evt_gp_remap.tif")
+    )
+  )
   
   # list fire tiles
   fire_tiles <- list.files(path = glue::glue('{tmp_dir}/lf/'), 
@@ -306,40 +361,47 @@ for(zone_input in zones_list){
   #----------------------------------------_---#
   
   # reclassify to binary indicator of fire over all years
-  fire_code = 1
   lf_fire_binary <-
     lf_fire_years %>%
-    terra::classify(cbind(year_list, fire_code)) 
+    terra::classify(fire_years_reclass) 
   
   # reclassify to binary indicator of insect and disease (ind) over all years
-  ind_code = 2
+
   lf_ind_binary <-
     lf_ind_years %>%
-    terra::classify(cbind(year_list, ind_code)) 
+    terra::classify(ind_years_reclass) 
   
-  # # Export intermediate files
-  # #-------------------------------------------------#
-  # message("Exporting lf fire years and binary raster...")
-  # # write these files out
-  # writeRaster(lf_fire_years, lf_fire_years_outpath,
-  #             datatype = "INT2U",
-  #             overwrite = TRUE)
-  # writeRaster(lf_fire_binary, lf_fire_binary_outpath,
-  #             datatype = "INT1U",
-  #             overwrite = TRUE)
-  # 
-  # message("Exporting lf insect-disease years and binary raster....")
-  # # write these files out
-  # writeRaster(lf_ind_years, lf_ind_years_outpath,
-  #             datatype = "INT2U",
-  #             overwrite = TRUE)
-  # writeRaster(lf_ind_binary, lf_ind_binary_outpath,
-  #             datatype = "INT1U",
-  #             overwrite = TRUE)
+  if(export_intermediate_dist_rasters){
+    message("exporting intermediate disturbance rasters")
+    # export intermediate files
+    lf_fire_years_outpath <- glue::glue('{target_dir_mask_z}/lf_fire_years.tif')
+    lf_fire_binary_outpath <- glue::glue('{target_dir_mask_z}/lf_fire_binary.tif')
+    lf_ind_years_outpath <- glue::glue('{target_dir_mask_z}/lf_ind_years.tif')
+    lf_ind_binary_outpath <- glue::glue('{target_dir_mask_z}/lf_ind_binary.tif')
+
+    # Export intermediate files
+    #-------------------------------------------------#
+    message("Exporting lf fire years and binary raster...")
+    # write these files out
+    writeRaster(lf_fire_years, lf_fire_years_outpath,
+                datatype = "INT2U",
+                overwrite = overwrite_target_layers)
+    writeRaster(lf_fire_binary, lf_fire_binary_outpath,
+                datatype = "INT1U",
+                overwrite = overwrite_target_layers)
+    
+    message("Exporting lf insect-disease years and binary raster....")
+    # write these files out
+    writeRaster(lf_ind_years, lf_ind_years_outpath,
+                datatype = "INT2U",
+                overwrite = overwrite_target_layers)
+    writeRaster(lf_ind_binary, lf_ind_binary_outpath,
+                datatype = "INT1U",
+                overwrite = overwrite_target_layers)
+    
+    #rm(lf_ind_binary, lf_ind_years, lf_fire_binary, lf_fire_years)
   
-  #rm(lf_ind_binary, lf_ind_years, lf_fire_binary, lf_fire_years)
-  
-  gc()
+  }
   
   #####################################################
   # MERGE DISTURBANCE TYPE TO FINAL DISTURBANCE LAYERS
@@ -347,67 +409,62 @@ for(zone_input in zones_list){
   
   message("creating final disturbance layers")
   
-  # for existing disturbance layer: 
-  # fire code: 1
-  # slow loss code: 2
-
   dist_year <- terra::merge(lf_fire_years, lf_ind_years) %>% # merge fire and slow loss 
     terra::app(function(x) model_year - x ) %>% # calculate years since disturbance 
-    terra::classify(cbind(NAValue,NAValue_year)) %>% # set no data values
-    terra::project(output_crs) %>% # make sure it's in the desired projection
+    terra::classify(na_value_year_rcl) %>% # set no data values
+    project_if_needed(target_crs = target_crs) %>% # project only when needed
     terra::extend(zmask, fill = NAValue_year) %>% # make sure extents match
     terra::crop(zmask, mask = TRUE) 
-    
-    
-  
-  gc()
-  
-  
   
   dist_code <- terra::merge(lf_fire_binary, lf_ind_binary) %>% # merge fire and slow loss
-    terra::classify(cbind(NAValue, NAValue_code)) %>% # set no data values
-    terra::project(output_crs) %>% # make sure it's in the desired projection
+    terra::classify(na_value_code_rcl) %>% # set no data values
+    project_if_needed(target_crs = target_crs) %>% # project only when needed
     terra::extend(zmask, fill = NAValue_code) %>% # make sure extents match
     terra::crop(zmask) %>%
     terra::mask(zmask)# apply mask
-     
-  
-  gc()
-  
-  # #inspect
-  # plot(lf_fire_years)
-  # plot(dist_year)
-  # plot(lf_fire_binary)
-  # plot(dist_code)
+      
+  if(visualize_dist_rasters){
+    message("visualizing disturbance rasters")
+    plot(lf_fire_years)
+    plot(dist_year)
+    plot(lf_fire_binary)
+    plot(dist_code)
+  }
   
   # Export
   # -------------------------------------------------#
-  
-  
+    
   message("exporting disturbance year and disturbance type")
-  
-  
+
+  assert_target_crs(dist_year, target_crs, "dist_year pre-write")
+  assert_target_crs(dist_code, target_crs, "dist_code pre-write")
+
+  dist_year_outpath <- glue::glue('{target_dir_mask_z}/disturb_year.tif')
+  dist_code_outpath <- glue::glue('{target_dir_mask_z}/disturb_code.tif')
+    
   #export
-  writeRaster(dist_year, 
-              glue::glue('{target_dir_mask_z}/disturb_year.tif'),
-              datatype = "INT1U",
-              overwrite = TRUE)
+  write_raster_with_lineage(dist_year,
+                            dist_year_outpath,
+                            datatype = "INT1U",
+                            lineage_tags = c(disturbance_lineage_tags, "TM_OUTPUT_LAYER=disturb_year"))
   
-  writeRaster(dist_code, 
-              glue::glue('{target_dir_mask_z}/disturb_code.tif'),
-              datatype = "INT1U",
-              overwrite = TRUE)
+  write_raster_with_lineage(dist_code,
+                            dist_code_outpath,
+                            datatype = "INT1U",
+                            lineage_tags = c(disturbance_lineage_tags, "TM_OUTPUT_LAYER=disturb_code"))
+
+  dist_year_written <- terra::rast(dist_year_outpath)
+  dist_code_written <- terra::rast(dist_code_outpath)
+  assert_target_crs(dist_year_written, target_crs, "disturb_year.tif post-write")
+  assert_target_crs(dist_code_written, target_crs, "disturb_code.tif post-write")
+  message(glue::glue("CRS check passed for zone {zone_input}"))
   
   # Remove unused and files to start prep for next zone
   rm(lf_ind_binary, lf_fire_binary, lf_ind_years, lf_fire_years)
-  rm(dist_year, dist_code, zmask)
+  rm(dist_year, dist_code, zmask, dist_year_written, dist_code_written, lf_dist)
   
   gc()
-  
-  # remove intermediate files from folder
-  # file.remove(lf_fire_years_outpath, lf_fire_binary_outpath,
-  #             lf_ind_years_outpath, lf_ind_binary_outpath)
-  
+    
   message(glue::glue('done with zone {zone_input}'))
   toc()
 

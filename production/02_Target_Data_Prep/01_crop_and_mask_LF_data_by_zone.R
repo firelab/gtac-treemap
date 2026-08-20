@@ -30,6 +30,7 @@ source(config_path)
 # 2) TreeMap Library 
 lib_path = "production/00_Library/treeMapLib.R"
 source(lib_path)
+source("production/00_Library/lineageLib.R")
 
 # 3) Script-level functions
 source("production/02_Target_Data_Prep/targetDataProjectInputs.R")
@@ -50,8 +51,37 @@ zones_list <- resolve_zones_to_run(zones_to_run)
 # Execute
 #####################################################
 
-# Build full paths to zonal EVT GP reclassifications
-zonal_evt_gp_reclass_path <- glue::glue("{home_dir}/{zonal_evt_gp_reclass_path_base}")
+# Function to assign metadata tags to EVT GP remap raster for lineage tracking
+build_evt_gp_lineage_tags <- function(zone_input,
+                                      year_input,
+                                      study_area,
+                                      evt_gp_remap_table_csv,
+                                      evt_gp_remap_table,
+                                      zonal_evt_gp_reclass_path,
+                                      zone_reclass_rows) {
+  remap_preview <- evt_gp_remap_table %>%
+    dplyr::arrange(EVT_GP_remap) %>%
+    dplyr::slice_head(n = 12) %>%
+    dplyr::transmute(pair = paste0(EVT_GP_remap, "->", EVT_GP)) %>%
+    dplyr::pull(pair) %>%
+    paste(collapse = ",")
+
+  build_common_tm_lineage_tags(
+    stage = "02_Target_Data_Prep",
+    script_name = "01_crop_and_mask_LF_data_by_zone.R",
+    year_input = year_input,
+    study_area = study_area,
+    zone_input = zone_input,
+    extra_tags = c(
+    glue::glue("TM_EVT_GP_REMAP_TABLE={evt_gp_remap_table_csv}"),
+    glue::glue("TM_EVT_GP_REMAP_TABLE_ROWS={nrow(evt_gp_remap_table)}"),
+    glue::glue("TM_EVT_GP_RECLASS_SOURCE={zonal_evt_gp_reclass_path}"),
+    glue::glue("TM_EVT_GP_RECLASS_ZONE_ROWS={zone_reclass_rows}"),
+    glue::glue("TM_EVT_GP_REMAP_PREVIEW={remap_preview}")
+    )
+  )
+}
+
 # Load table of zone-specific EVT GP reclasses
 zonal_evt_gp_reclass <- read_resilient_csv(zonal_evt_gp_reclass_path)
 
@@ -154,8 +184,11 @@ for (zone_input in zones_list){
   # Then reclassify further groups if necessary in this zone
   
   # Identify if the zone has any EVT GPs to reclassify, then reclassify
+  zone_reclass_rows <- 0
+
   if(zone_input %in%  unique(zonal_evt_gp_reclass$zone)){
     zonal_evt_gp_reclass_sub<- zonal_evt_gp_reclass[zonal_evt_gp_reclass$zone == zone_input,]  # limit the reclassify df to that zone
+    zone_reclass_rows <- nrow(zonal_evt_gp_reclass_sub)
     evt_gp_zone<- terra::classify(evt_gp_zone, zonal_evt_gp_reclass_sub[,c(2:3)]) # reclassify the remaining relevant codes for the zone
   }
   
@@ -167,22 +200,36 @@ for (zone_input in zones_list){
   # Make EVT_GP remap raster
   evt_gp_remap <- terra::classify(evt_gp_zone, evt_gp_remap_table) 
   
+  # Make mask from the EVT_GP remap raster
+  evt_gp_remap_mask <- terra::classify(evt_gp_remap, cbind(unique(evt_gp_remap), 1))
+
   # Save the EVT GP Remap table for the zone 
-  write.csv(evt_gp_remap_table, glue::glue('{evt_gp_remap_table_path}/evt_gp_remap_table.csv'), row.names=F, quote=F)
+  evt_gp_remap_table_csv <- glue::glue('{evt_gp_remap_table_path}/evt_gp_remap_table.csv')
+  write.csv(evt_gp_remap_table, evt_gp_remap_table_csv, row.names=F, quote=F)
+
+  lineage_tags <- build_evt_gp_lineage_tags(
+    zone_input = zone_input,
+    year_input = year_input,
+    study_area = study_area,
+    evt_gp_remap_table_csv = evt_gp_remap_table_csv,
+    evt_gp_remap_table = evt_gp_remap_table,
+    zonal_evt_gp_reclass_path = zonal_evt_gp_reclass_path,
+    zone_reclass_rows = zone_reclass_rows
+  )
   
   # Apply new mask to EVC
-  evc_zone<- terra::classify(terra::crop(evc, evt_gp_remap, mask = TRUE),
+  evc_zone<- terra::classify(terra::crop(evc, evt_gp_remap_mask, mask = TRUE),
                              evc_forest_codes_mat, right = NA)
   
   # Masking subsequent layers with EVT_GP mask
   ############################################################################
   
   # Crop and Reclassify EVH to classes
-  evh_zone <- terra::classify(terra::crop(evh, evt_gp_remap, mask = TRUE),
+  evh_zone <- terra::classify(terra::crop(evh, evt_gp_remap_mask, mask = TRUE),
                              evh_class_mat, right = NA)
   
   # Crop and mask EVT, set as EVT_NAME
-  evt_name_zone <- terra::crop(evt, evt_gp_remap, mask = TRUE)
+  evt_name_zone <- terra::crop(evt, evt_gp_remap_mask, mask = TRUE)
   activeCat(evt_name_zone) <- 'EVT_NAME'
   
   # Update the EVT categories so only valid categories are still present
@@ -190,30 +237,32 @@ for (zone_input in zones_list){
   set.cats(x=evt_name_zone, value=cats_update)
   
   # For topo layers, crop and mask to zone
-  aspect_zone<- terra::crop(aspect, evt_gp_remap, mask = TRUE)
-  elevation_zone<- terra::crop(elevation, evt_gp_remap, mask = TRUE)
-  slope_zone<- terra::crop(slope, evt_gp_remap, mask = TRUE)
+  aspect_zone<- terra::crop(aspect, evt_gp_remap_mask, mask = TRUE)
+  elevation_zone<- terra::crop(elevation, evt_gp_remap_mask, mask = TRUE)
+  slope_zone<- terra::crop(slope, evt_gp_remap_mask, mask = TRUE)
   
   # Calculate northing and easting
-  northing_zone <- terra::app(aspect_zone, function(i) cos((pi/180)*i))
-  easting_zone <- terra::app(aspect_zone, function(i) sin((pi/180)*i))
+  north_east <- terra::app(aspect_zone, fun = function(i) cbind(cos((pi/180)*i), sin((pi/180)*i)))
+  northing_zone <- north_east[[1]]
+  easting_zone  <- north_east[[2]]
   
-  # Correct an issue with northing and easting. Where aspect = -1, these layers should be 0. So mask aspect = -1 pixels to 0 in easting and northing
+  # Correct an issue with northing and easting. Where aspect = -1, these layers should be 0. 
+  # Mask aspect = -1 pixels to 0 in easting and northing.
   northing_zone <- mask(northing_zone, aspect_zone, maskvalues=-1, updatevalue=0)
   easting_zone <- mask(easting_zone, aspect_zone, maskvalues=-1, updatevalue=0)
   
   # Save the intermediate rasters for the zone ----
   message("exporting layers")
-  writeRaster(evc_zone, glue::glue("{target_dir_mask_z}/evc.tif"), datatype = "FLT4S",  overwrite = TRUE)
-  writeRaster(evh_zone, glue::glue("{target_dir_mask_z}/evh.tif"), datatype = "FLT4S",  overwrite = TRUE)
-  writeRaster(evt_gp_zone, glue::glue("{target_dir_mask_z}/evt_gp.tif"), datatype = "FLT4S",  overwrite = TRUE)
-  writeRaster(evt_gp_remap, glue::glue("{target_dir_mask_z}/evt_gp_remap.tif"), datatype = "FLT4S",  overwrite = TRUE)
-  writeRaster(evt_name_zone, glue::glue("{target_dir_mask_z}/evt_name.tif"), datatype = "FLT4S",  overwrite = TRUE)
-  writeRaster(aspect_zone, glue::glue("{target_dir_mask_z}/aspect.tif"), datatype = "FLT4S",  overwrite = TRUE)
-  writeRaster(elevation_zone, glue::glue("{target_dir_mask_z}/elevation.tif"), datatype = "FLT4S",  overwrite = TRUE)
-  writeRaster(slope_zone, glue::glue("{target_dir_mask_z}/slope.tif"), datatype = "FLT4S",  overwrite = TRUE)
-  writeRaster(northing_zone, glue::glue("{target_dir_mask_z}/northing.tif"), datatype = "FLT4S",  overwrite = TRUE)
-  writeRaster(easting_zone, glue::glue("{target_dir_mask_z}/easting.tif"), datatype = "FLT4S",  overwrite = TRUE)
+  write_raster_with_lineage(evc_zone, glue::glue("{target_dir_mask_z}/evc.tif"), datatype = "INT2S", lineage_tags = lineage_tags, overwrite = overwrite_target_layers)
+  write_raster_with_lineage(evh_zone, glue::glue("{target_dir_mask_z}/evh.tif"), datatype = "INT2S", lineage_tags = lineage_tags, overwrite = overwrite_target_layers)
+  write_raster_with_lineage(evt_gp_zone, glue::glue("{target_dir_mask_z}/evt_gp.tif"), datatype = "INT4S", lineage_tags = lineage_tags, overwrite = overwrite_target_layers)
+  write_raster_with_lineage(evt_gp_remap, glue::glue("{target_dir_mask_z}/evt_gp_remap.tif"), datatype = "INT2S", lineage_tags = lineage_tags, overwrite = overwrite_target_layers)
+  write_raster_with_lineage(evt_name_zone, glue::glue("{target_dir_mask_z}/evt_name.tif"), datatype = "INT4S", lineage_tags = lineage_tags, overwrite = overwrite_target_layers)
+  write_raster_with_lineage(aspect_zone, glue::glue("{target_dir_mask_z}/aspect.tif"), datatype = "FLT4S", lineage_tags = lineage_tags, overwrite = overwrite_target_layers)
+  write_raster_with_lineage(elevation_zone, glue::glue("{target_dir_mask_z}/elevation.tif"), datatype = "FLT4S", lineage_tags = lineage_tags, overwrite = overwrite_target_layers)
+  write_raster_with_lineage(slope_zone, glue::glue("{target_dir_mask_z}/slope.tif"), datatype = "FLT4S", lineage_tags = lineage_tags, overwrite = overwrite_target_layers)
+  write_raster_with_lineage(northing_zone, glue::glue("{target_dir_mask_z}/northing.tif"), datatype = "FLT4S", lineage_tags = lineage_tags, overwrite = overwrite_target_layers)
+  write_raster_with_lineage(easting_zone, glue::glue("{target_dir_mask_z}/easting.tif"), datatype = "FLT4S", lineage_tags = lineage_tags, overwrite = overwrite_target_layers)
   
   
   # Clear garbage

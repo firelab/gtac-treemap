@@ -2,6 +2,35 @@
 
 This document tracks known bugs, gotchas, tricky edge cases, and their corresponding fixes across the GTAC Treemap repository to retain knowledge across sessions.
 
+## 2026-08-20 - Lineage `TM_*` GeoTIFF Tags Not Persisting After Write
+
+- Symptoms:
+	- `04_eval_check_target_layer_lineage_metadata.R` reports widespread missing lineage metadata, often one issue per raster across many zones.
+	- Minimal repro shows `terra::metags(rr) <- c("TM_STAGE=...", ...)` appears to succeed in-session, but reopening the file only returns default tags like `AREA_OR_POINT`.
+- Root cause:
+	- In `production/00_Library/lineageLib.R`, `write_raster_with_lineage()` wrote rasters with `terra::writeRaster()` and then assigned tags through `terra::metags<-`.
+	- On this installed `terra`/GDAL stack, that metadata assignment does not reliably persist to the GeoTIFF on disk.
+- Fix implemented:
+	- Added `persist_raster_metadata_tags()` in `production/00_Library/lineageLib.R`.
+	- Switched lineage writes to rewrite metadata through `gdalUtilities::gdal_translate(..., mo = ...)` and atomically replace the raster.
+	- Updated `production/02_Target_Data_Prep/04a_repair_target_layer_lineage_metadata.R` to reuse the same helper for backfill repairs.
+- Follow-up:
+	- Existing rasters written before this fix still need the repair script rerun to backfill `TM_*` tags.
+
+## 2026-08-20 - `target_dir_layer_comparison_plots` Missing During Target Data Eval Setup
+
+- Symptoms:
+	- Running `07_eval_plot_target_layer_and_xtable_value_histograms.R` fails with:
+		- `object 'target_dir_layer_comparison_plots' not found`
+	- Setup messages print successfully from `targetDataProjectInputs()`, but plotting fails when `ggsave()` builds output path.
+- Root cause:
+	- In `production/02_Target_Data_Prep/targetDataProjectInputs.R`, `target_dir_layer_comparison_plots` was defined inside `target_output_dirs <- list(...)` using another list element name (`target_dir_layer_comparison`) in a glue expression.
+	- This pattern is brittle because values inside a single `list(...)` call should not rely on sibling entries for resolution.
+- Fix implemented:
+	- Create vars after target data list 
+		- `target_dir_layer_comparison_plots`
+	- For future dependent paths, there's now a section that computes them after the target layer list
+
 ## 2026-08-13 - Target Data Prep CSV Read Failures on UNC Metadata Paths
 
 - Symptoms:

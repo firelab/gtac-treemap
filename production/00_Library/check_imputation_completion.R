@@ -47,15 +47,11 @@ check_imputation_completion <- function(zone,
   project_name <- tail(unlist(strsplit(output_dir, "/")), n=1)
 
   # set zone with leading zeros
-  cur_zone_zero <- ifelse(zone < 10, 
-                          paste0("z0", zone), 
-                          paste0("z", zone))
+  cur_zone_zero <- build_zone_ids(zone)$cur_zone_zero
   
   # get list of expected files - assumes zone 1 is complete
   #-------------------------------------------------------------------------------#
-  complete_zone_zero <- ifelse(complete_zone < 10, 
-                          paste0("z0", complete_zone), 
-                          paste0("z", complete_zone))
+  complete_zone_zero <- build_zone_ids(complete_zone)$cur_zone_zero
 
   expected_files_raw <- list.files(paste0(raw_model_outputs_dir,"/", complete_zone_zero), 
                                recursive = TRUE)

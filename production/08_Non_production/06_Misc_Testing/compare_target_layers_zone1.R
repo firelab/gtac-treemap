@@ -12,7 +12,7 @@ comparison_tolerance <- 0
 check_layer_names <- TRUE
 
 # Source reusable raster comparison helpers
-source("production/08_Non_production/00_Utilities/compare_rasters.R")
+source("production/08_Non_production/06_Misc_Testing/compare_rasters.R")
 
 # Build a named list of rasters from a directory, keyed by file name.
 build_named_raster_list <- function(dir_path, pattern = "\\.tif$") {

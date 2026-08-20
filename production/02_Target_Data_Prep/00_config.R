@@ -14,29 +14,46 @@ source(zonal_input_script)
 # General settings
 #----------------------------------------#
 # define year
-year_input <- "2024"
+year_input <- "2023"
 
 # define project area
 study_area <- "CONUS"
 
 # define zones to run; options are "all" or a vector of zone numbers, e.g., c(1,2,3)
-zones_to_run <- "all"
-#zones_to_run <- c(1)
+#zones_to_run <- "all"
+zones_to_run <- c(1)
 
 # project name; if NULL defaults to glue::glue('{year_input}_Production')
 project_name <- NULL
-#project_name <- "2023_refactor_test"
+project_name <- "2023_refactor_test"
 
 # target_data_version; if NUL defaults to glue::glue("v{year_input}")
 target_data_version <- NULL
-#target_data_version <- "2023_refactor_test"
+target_data_version <- "2023_refactor_test"
 
-test_zone = 1
+overwrite_target_layers <- TRUE
 
-#EVT GP Reclassification settings
-#----------------------------------------#
 # path to zone-specific EVT GP reclassifications; relative to home_dir 
 zonal_evt_gp_reclass_path_base <- "01_Data/11_EVG/zonal_evt_gp_reclass_LF2020.csv"
+
+# list of target vars expected
+#---------------------------------------#
+
+# list climate vars
+clim_vars <- c("prcp", "srad", "swe", "tmax", "tmin", "vp", "vpd")
+
+# list veg vars
+veg_vars <- c("evc", "evh", "evt_gp", "evt_gp_remap")
+
+# list topo vars
+topo_vars <- c("elevation", "easting", "northing", "slope", "aspect")
+
+# list disturbance vars
+disturb_vars <- c("disturb_code", "disturb_year")
+
+# list all target varts together
+target_vars <- c(clim_vars, veg_vars, topo_vars, disturb_vars)
+
 
 
 # Disturbance data prep settings
@@ -49,6 +66,15 @@ break.up <- 5
 # set number of cores used for parallelization
 ncores <- 6
 
+# visualize tiles for debugging
+visualize_tiles <- FALSE
+
+# export intermediate files for debugging
+export_intermediate_dist_rasters <- TRUE
+
+# visualize intermediate files for debugging
+visualize_dist_rasters <- FALSE
+
 # Set NA value for the disturbance code layer. This is used to identify pixels that have no disturbance code data.
 NAValue_code <- 0
 
@@ -57,32 +83,37 @@ NAValue_year <- 99
 
 # Climate data prep settings
 #-------------------------------------------------#
-
-# list climate vars
-clim_vars <- c("prcp", "srad", "swe", "tmax", "tmin", "vp", "vpd")
-
-focal_w = 3 # set focal width for potential resampling in final step
+# set starting focal width for potential resampling in final step.
+# focal width increases by 2 if the resampled raster does not match the target raster. 
+focal_w = 3 
 
 # Evaluation settings
 #-------------------------------------------------#
 
+# When FALSE, zones with existing sample outputs are skipped.
+overwrite_existing_zone_samples <- TRUE
+
 # list target vars
-target_vars_for_eval <- c("disturb_code",
-                 "disturb_year",
-                 "easting",
-                 "elevation",
-                 "evc",
-                 "evh",
-                 "northing",
-                 "prcp",
-                 "slope",
-                 "srad",
-                 "swe",
-                 "tmax",
-                 "tmin",
-                 "vp",
-                 "vpd")
+target_vars_for_eval <- c(clim_vars, 
+                          disturb_vars,
+                          "northing",
+                          "easting",
+                          "elevation",
+                          "evc",
+                          "evh")
 
 # x table path, relative to home_dir
 # used for target layer evaluation and comparison
-xtable_path_base <- glue::glue("/03_Outputs/06_Reference_Data/v2023/02_X_table_CONUS/x_table_complete_CONUS_2023.csv")
+xtable_path_base <- glue::glue("/03_Outputs/06_Reference_Data/v2024/02_X_table_CONUS/x_table_complete_CONUS_2024.csv")
+
+
+# Global terra opts
+#-------------------------------------------------#
+
+
+# Gut check print: 
+#-------------------------------------------------------#
+
+message(glue::glue("zones to run: {zones_to_run}"))
+message(glue::glue("overwrite target layers: {overwrite_target_layers}"))
+message(glue::glue("evt_gp_reclass_path: {zonal_evt_gp_reclass_path_base}"))

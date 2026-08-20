@@ -108,6 +108,16 @@ for (zone_input in zones_list) {
     dir.create(zone_out_dir, recursive = TRUE, showWarnings = FALSE)
   }
 
+  expected_zone_outputs <- file.path(zone_out_dir, paste0(layer_specs$short_name, ".rds"))
+  existing_output_count <- sum(file.exists(expected_zone_outputs))
+
+  if (!overwrite_existing_zone_samples && existing_output_count > 0) {
+    message(glue::glue(
+      "Skipping zone {zone_input}: {existing_output_count}/{length(expected_zone_outputs)} sample outputs already exist. Set overwrite_existing_zone_outputs = TRUE to rerun."
+    ))
+    next
+  }
+
   # Use disturbance_code as the reference raster for random id selection.
   dc_path <- layer_raster_lookup$dc[[current_zone_key]]
   if (is.null(dc_path)) {

@@ -61,8 +61,99 @@ Run scripts in this order:
 2. `02_create_LF_Disturbance_inputs.R`
 3. `03_crop_resample_Daymet_data_by_zone.R`
 4. `04_make_national_vrts_and_tifs.R` (assembly step)
+5. `05_eval_count_px_target_layers.R`
+6. `06_eval_random_samples_of_target_layer_values.R`
+7. `07_eval_plot_target_layer_and_xtable_value_histograms.R`
+8. `08_eval_check_target_layer_lineage_metadata.R`
 
 Each stage assumes prior stage outputs are present, especially the zonal forest mask products (`evt_gp.tif`, `evt_gp_remap.tif`) created in stage 1.
+
+### Pipeline Runner (`00_pipeline_runner.R`)
+
+The main orchestration entry point is `00_pipeline_runner.R`, which executes scripts in fixed sequence using boolean toggles for each stage/eval step.
+
+Current toggle groups:
+
+1. Stage toggles (core production):
+    - `run_stage_01_crop_and_mask_to_zone`
+    - `run_stage_02_prep_disturbance`
+    - `run_stage_03_crop_mask_resample_daymet`
+    - `run_stage_04_make_national_tifs_vrts`
+2. Eval toggles:
+    - `run_eval_05_count_px`
+    - `run_eval_06_sample_target_layers`
+    - `run_eval_07_plot_xtable_density`
+    - `run_eval_08_check_lineage_metadata`
+
+Notes:
+
+1. The runner `source()`s scripts directly by repo-relative path.
+2. The toggles control execution only; script order remains fixed.
+3. `08_eval_check_target_layer_lineage_metadata.R` is designed as a gate and can fail the run when lineage inconsistencies are found.
+
+### Typical Run Profiles
+
+Use `00_pipeline_runner.R` toggles to quickly select a common run mode.
+
+1. Full production + eval QA:
+        - Use when generating fresh target layers and validating outputs in one pass.
+        - Set:
+            - `run_stage_01_crop_and_mask_to_zone <- TRUE`
+            - `run_stage_02_prep_disturbance <- TRUE`
+            - `run_stage_03_crop_mask_resample_daymet <- TRUE`
+            - `run_stage_04_make_national_tifs_vrts <- TRUE`
+            - `run_eval_05_count_px <- TRUE`
+            - `run_eval_06_sample_target_layers <- TRUE`
+            - `run_eval_07_plot_xtable_density <- TRUE`
+            - `run_eval_08_check_lineage_metadata <- TRUE`
+
+2. Production rerun without plotting:
+        - Use for routine reruns where density plots are not needed.
+        - Set:
+            - `run_stage_01_crop_and_mask_to_zone <- TRUE`
+            - `run_stage_02_prep_disturbance <- TRUE`
+            - `run_stage_03_crop_mask_resample_daymet <- TRUE`
+            - `run_stage_04_make_national_tifs_vrts <- TRUE`
+            - `run_eval_05_count_px <- TRUE`
+            - `run_eval_06_sample_target_layers <- TRUE`
+            - `run_eval_07_plot_xtable_density <- FALSE`
+            - `run_eval_08_check_lineage_metadata <- TRUE`
+
+3. Eval-only checks on existing outputs:
+        - Use after prior stage outputs already exist.
+        - Set:
+            - `run_stage_01_crop_and_mask_to_zone <- FALSE`
+            - `run_stage_02_prep_disturbance <- FALSE`
+            - `run_stage_03_crop_mask_resample_daymet <- FALSE`
+            - `run_stage_04_make_national_tifs_vrts <- FALSE`
+            - `run_eval_05_count_px <- TRUE`
+            - `run_eval_06_sample_target_layers <- TRUE`
+            - `run_eval_07_plot_xtable_density <- TRUE`
+            - `run_eval_08_check_lineage_metadata <- TRUE`
+
+4. Lineage-only gate check:
+        - Use to validate metadata consistency quickly without rerunning other eval steps.
+        - Set:
+            - `run_stage_01_crop_and_mask_to_zone <- FALSE`
+            - `run_stage_02_prep_disturbance <- FALSE`
+            - `run_stage_03_crop_mask_resample_daymet <- FALSE`
+            - `run_stage_04_make_national_tifs_vrts <- FALSE`
+            - `run_eval_05_count_px <- FALSE`
+            - `run_eval_06_sample_target_layers <- FALSE`
+            - `run_eval_07_plot_xtable_density <- FALSE`
+            - `run_eval_08_check_lineage_metadata <- TRUE`
+
+5. Climate-only refresh (after stage 1 exists):
+        - Use when only Daymet layers need to be regenerated and revalidated.
+        - Set:
+            - `run_stage_01_crop_and_mask_to_zone <- FALSE`
+            - `run_stage_02_prep_disturbance <- FALSE`
+            - `run_stage_03_crop_mask_resample_daymet <- TRUE`
+            - `run_stage_04_make_national_tifs_vrts <- FALSE`
+            - `run_eval_05_count_px <- TRUE`
+            - `run_eval_06_sample_target_layers <- FALSE`
+            - `run_eval_07_plot_xtable_density <- FALSE`
+            - `run_eval_08_check_lineage_metadata <- TRUE`
 
 ### Current Configuration Entry Points
 
@@ -108,9 +199,50 @@ Behavior notes:
      - Builds broader mosaics/VRTs from zone-level outputs.
      - This step should be kept synchronized with the active zonal output convention (`masked`).
 
+5. Eval stage 5 (`05_eval_count_px_target_layers.R`):
+    - Counts valid pixels by layer and zone.
+    - Flags missing expected layers and layer pixel-count mismatches.
+
+6. Eval stage 6 (`06_eval_random_samples_of_target_layer_values.R`):
+    - Samples target-layer values by zone for x-table comparison.
+    - Can skip zones with existing outputs based on `overwrite_existing_zone_samples`.
+
+7. Eval stage 7 (`07_eval_plot_target_layer_and_xtable_value_histograms.R`):
+    - Builds density plots comparing sampled target-layer values to x-table distributions.
+
+8. Eval stage 8 (`08_eval_check_target_layer_lineage_metadata.R`):
+    - Verifies lineage metadata tags exist and are consistent across zone outputs.
+    - Checks tag consistency against `00_config.R` values (for example `year_input`, `study_area`, expected vars).
+    - Writes QA reports under `.../eval/metadata_lineage_checks/`.
+    - Fails by default when lineage issues are detected (`fail_on_lineage_issues <- TRUE`).
+
 ## Required Input Data Structure (assumed conventions)
 
 The scripts assume `home_dir` and `data_dir` resolve to a TreeMap data root with the following structure.
+
+### Expected Inputs (by stage)
+
+1. Stage 1 (`01_crop_and_mask_LF_data_by_zone.R`):
+    - Landfire vegetation rasters: EVC, EVH, EVT (year/version-specific paths resolved in `targetDataProjectInputs.R`).
+    - Landfire topography rasters: aspect, elevation, slope.
+    - Landfire zones vector for selected study area.
+    - Zone metadata table with `ZONE_NUM` and `STUDY_AREA`.
+    - Zonal EVT GP reclass table (for example `zonal_evt_gp_reclass_LF2024.csv`).
+
+2. Stage 2 (`02_create_LF_Disturbance_inputs.R`):
+    - Landfire annual disturbance stack (`Annual_Disturbance` `.tif` files) filtered to `year_list` and `study_area` pattern.
+    - Stage-1 zonal mask outputs (especially `evt_gp_remap.tif`) for each zone.
+
+3. Stage 3 (`03_crop_resample_Daymet_data_by_zone.R`):
+    - Daymet normals rasters: `prcp`, `srad`, `swe`, `tmax`, `tmin`, `vp`, `vpd`.
+    - Stage-1 zonal mask outputs (especially `evt_gp.tif`) for each zone.
+
+4. Stage 4 (`04_make_national_vrts_and_tifs.R`):
+    - Completed zone-level outputs from stages 1 to 3 under the active output convention (`masked`).
+
+5. Eval stages 5 to 8:
+    - Completed zone-level outputs from stages 1 to 3.
+    - X-table CSV for value-comparison steps (`xtable_path_base` in `00_config.R`) for eval stages 6 to 7.
 
 ### Core Data Root
 
@@ -146,6 +278,10 @@ The scripts assume `home_dir` and `data_dir` resolve to a TreeMap data root with
         11_EVG/
             zonal_evt_gp_reclass_LF2024.csv
 ```
+
+Note:
+
+1. TODO: standardize LANDFIRE data download workflow and local-drive file organization so path conventions are consistent across users/machines (including versioned vegetation/topography/disturbance folders and naming checks).
 
 ### Landfire Vegetation Path Pattern Assumptions
 
@@ -190,7 +326,30 @@ Each zone folder is expected to contain core vegetation/topo, disturbance, and c
 
 1. Stage 2 and stage 3 depend on successful stage 1 outputs.
 2. Stage 4 depends on complete zone-level outputs and consistent naming.
-3. Changing folder naming conventions or LF filename patterns requires updates in `targetDataProjectInputs.R` and possibly assembly scripts.
+3. Eval stages 5 to 8 assume stage 1 to 3 outputs are present and named according to `target_vars`/`clim_vars` expectations.
+4. Changing folder naming conventions or LF filename patterns requires updates in `targetDataProjectInputs.R` and possibly assembly scripts.
+
+## Lineage Metadata Notes
+
+Lineage helpers are centralized in `production/00_Library/lineageLib.R` and currently used by stage 1 to 3 outputs.
+
+Common tags include:
+
+1. `TM_STAGE`
+2. `TM_SCRIPT`
+3. `TM_YEAR`
+4. `TM_STUDY_AREA`
+5. `TM_ZONE`
+
+Family-specific examples:
+
+1. EVT/topo lineage:
+    - `TM_EVT_GP_REMAP_TABLE`
+    - `TM_EVT_GP_RECLASS_SOURCE`
+2. Disturbance lineage:
+    - Inherits tags from `evt_gp_remap.tif` and records `TM_MASK_SOURCE`.
+3. Daymet lineage:
+    - Inherits tags from `evt_gp.tif` and records `TM_DAYMET_SOURCE`, `TM_DAYMET_VAR`, and `TM_DAYMET_FOCAL_WIDTH`.
 
 ## Potential Refactor: High-Level Objectives
 

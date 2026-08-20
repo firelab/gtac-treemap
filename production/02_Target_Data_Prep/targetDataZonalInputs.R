@@ -48,11 +48,9 @@ targetDataZonalInputs <- function(zone_input,
   zone_num <- as.numeric(zone)
   
   # Set zone identifiers 
-  cur_zone <- glue::glue('z{zone_num}') 
-  cur_zone_zero <- if(zone_num < 10) {
-    glue::glue('z0{zone_num}') } else {
-      cur_zone
-    }
+  zone_ids <- build_zone_ids(zone_num)
+  cur_zone <- zone_ids$cur_zone
+  cur_zone_zero <- zone_ids$cur_zone_zero
   
   # Load zone metadata
   #----------------------------------------#

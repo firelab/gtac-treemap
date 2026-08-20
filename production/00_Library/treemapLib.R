@@ -82,16 +82,8 @@ lapply(snames, source)
 rm(this_path, this_dir, snames)
 
 ###########################
-# Dictionaries
-###########################
-
-
-###########################
 # Helper functions
 ###########################
-
-# make 'notin' function
-`%notin%` <- Negate('%in%')
 
 # make a mode function
 mode <- function(x, na.rm){
@@ -104,6 +96,41 @@ mode <- function(x, na.rm){
     x <- x[!is.na(x)]
   }
   which.max(tabulate(x))
+}
+
+#' Project Raster/Vector Only When CRS Differs
+#'
+#' Projects a SpatRaster/SpatVector only if its CRS differs from `target_crs`.
+#' This avoids unnecessary reprojection work in production pipelines.
+#'
+#' @param x A terra SpatRaster or SpatVector.
+#' @param target_crs Target CRS accepted by [terra::project()].
+#'
+#' @return `x` unchanged if CRS already matches; otherwise projected object.
+#' @export
+project_if_needed <- function(x, target_crs) {
+  if (terra::same.crs(x, target_crs)) {
+    return(x)
+  }
+  terra::project(x, target_crs)
+}
+
+#' Assert Object Matches Target CRS
+#'
+#' Stops execution with a clear error if a SpatRaster/SpatVector does not match
+#' the expected target CRS.
+#'
+#' @param x A terra SpatRaster or SpatVector.
+#' @param target_crs Target CRS expected for `x`.
+#' @param label Character label used in error messages.
+#'
+#' @return Invisibly returns `TRUE` when CRS matches.
+#' @export
+assert_target_crs <- function(x, target_crs, label = deparse(substitute(x))) {
+  if (!terra::same.crs(x, target_crs)) {
+    stop(glue::glue("CRS mismatch for {label}. Expected target CRS but got: {terra::crs(x)}"))
+  }
+  invisible(TRUE)
 }
 
 # Canonical list of valid Landfire zones for TreeMap CONUS workflows.
@@ -145,6 +172,34 @@ resolve_zones_to_run <- function(zones_to_run,
   }
 
   stop(glue::glue("{arg_name} must be 'all' or a vector of zone numbers"))
+}
+
+#' Build Canonical Zone IDs
+#'
+#' Returns canonical zone identifiers used across production scripts.
+#' `cur_zone` is unpadded (for example, `z1`) and `cur_zone_zero` is
+#' zero-padded for single-digit zones (for example, `z01`).
+#'
+#' @param zone_input Numeric or character zone number (for example, `1`, `"1"`, `34`).
+#'
+#' @return Named list with `cur_zone`, `cur_zone_zero`, and `zone_num`.
+#' @export
+build_zone_ids <- function(zone_input) {
+
+  zone_num <- suppressWarnings(as.integer(zone_input))
+
+  if (is.na(zone_num) || zone_num < 0) {
+    stop(glue::glue("`zone_input` must be a non-negative integer. Received: {zone_input}"))
+  }
+
+  cur_zone <- glue::glue("z{zone_num}")
+  cur_zone_zero <- if (zone_num < 10) glue::glue("z0{zone_num}") else cur_zone
+
+  list(
+    cur_zone = cur_zone,
+    cur_zone_zero = cur_zone_zero,
+    zone_num = zone_num
+  )
 }
 
 #' Resolve Required Input from Argument, Global, or Default

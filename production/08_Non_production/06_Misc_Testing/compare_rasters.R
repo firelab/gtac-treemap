@@ -23,6 +23,13 @@ resolve_raster_input <- function(x, label = "raster") {
 	stop(paste0(label, " must be a file path or terra::SpatRaster object."))
 }
 
+#' Emit a timestamped status message for long-running comparisons.
+#'
+#' @param msg Message text.
+status_message <- function(msg) {
+	cat(paste0("[", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "] ", msg, "\n"))
+}
+
 #' Compare two rasters and report whether they are identical.
 #'
 #' Identity criteria:
@@ -42,14 +49,32 @@ compare_two_rasters <- function(
 		raster_b,
 		tolerance = 0,
 		check_layer_names = TRUE,
-		verbose = TRUE
+		verbose = TRUE,
+		progress_label = NULL,
+		show_progress = FALSE
 ) {
 	if (!is.numeric(tolerance) || length(tolerance) != 1 || tolerance < 0) {
 		stop("tolerance must be a single non-negative numeric value.")
 	}
 
+	prefix <- ""
+	if (!is.null(progress_label) && nzchar(progress_label)) {
+		prefix <- paste0("[", progress_label, "] ")
+	}
+
+	if (isTRUE(show_progress)) {
+		status_message(paste0(prefix, "Loading raster_a"))
+	}
 	r1 <- resolve_raster_input(raster_a, label = "raster_a")
+
+	if (isTRUE(show_progress)) {
+		status_message(paste0(prefix, "Loading raster_b"))
+	}
 	r2 <- resolve_raster_input(raster_b, label = "raster_b")
+
+	if (isTRUE(show_progress)) {
+		status_message(paste0(prefix, "Checking geometry"))
+	}
 
 	geom_identical <- isTRUE(
 		terra::compareGeom(
@@ -72,9 +97,15 @@ compare_two_rasters <- function(
 	value_identical <- FALSE
 
 	if (geom_identical) {
+		if (isTRUE(show_progress)) {
+			status_message(paste0(prefix, "Computing NA mismatch count"))
+		}
 		na_mismatch <- terra::ifel(is.na(r1) != is.na(r2), 1, 0)
 		na_mismatch_count <- terra::global(na_mismatch, "sum", na.rm = TRUE)[1, 1]
 
+		if (isTRUE(show_progress)) {
+			status_message(paste0(prefix, "Computing max absolute difference"))
+		}
 		abs_diff <- abs(r1 - r2)
 		max_abs_diff <- terra::global(abs_diff, "max", na.rm = TRUE)[1, 1]
 
@@ -83,12 +114,17 @@ compare_two_rasters <- function(
 			max_abs_diff <- 0
 		}
 
+		if (isTRUE(show_progress)) {
+			status_message(paste0(prefix, "Counting cells exceeding tolerance"))
+		}
 		cells_exceeding_tolerance <- terra::global(abs_diff > tolerance, "sum", na.rm = TRUE)[1, 1]
 
 		value_identical <- (
 			isTRUE(na_mismatch_count == 0) &&
 				isTRUE(cells_exceeding_tolerance == 0)
 		)
+	} else if (isTRUE(show_progress)) {
+		status_message(paste0(prefix, "Geometry mismatch detected; skipping value checks"))
 	}
 
 	overall_identical <- (
@@ -110,6 +146,17 @@ compare_two_rasters <- function(
 		layer_names_b = names(r2)
 	)
 	class(result) <- "raster_compare_result"
+
+	if (isTRUE(show_progress)) {
+		status_message(
+			paste0(
+				prefix,
+				"Pair complete: identical=", result$identical,
+				", geometry_identical=", result$geometry_identical,
+				", value_identical=", result$value_identical
+			)
+		)
+	}
 
 	if (isTRUE(verbose)) {
 		print(result)
@@ -253,17 +300,27 @@ compare_raster_lists <- function(
 	}
 
 	for (i in seq_len(n_pairs)) {
+		pair_label <- pair_labels[[i]]
+
+		if (isTRUE(verbose)) {
+			status_message(paste0("Starting pair ", i, "/", n_pairs, ": ", pair_label))
+		}
+
+		pair_start <- Sys.time()
+
 		cmp <- compare_two_rasters(
 			raster_a = a_list[[i]],
 			raster_b = b_list[[i]],
 			tolerance = tolerance,
 			check_layer_names = check_layer_names,
-			verbose = FALSE
+			verbose = FALSE,
+			progress_label = paste0(i, "/", n_pairs, " ", pair_label),
+			show_progress = verbose
 		)
 
 		pair_rows[[i]] <- data.frame(
 			pair_id = i,
-			pair_label = pair_labels[[i]],
+			pair_label = pair_label,
 			identical = cmp$identical,
 			geometry_identical = cmp$geometry_identical,
 			layer_names_identical = cmp$layer_names_identical,
@@ -275,6 +332,17 @@ compare_raster_lists <- function(
 		)
 
 		pair_details[[i]] <- cmp
+
+		if (isTRUE(verbose)) {
+			elapsed <- round(as.numeric(difftime(Sys.time(), pair_start, units = "secs")), 2)
+			status_message(
+				paste0(
+					"Finished pair ", i, "/", n_pairs,
+					" (", pair_label, ") in ", elapsed, " seconds",
+					"; identical=", cmp$identical
+				)
+			)
+		}
 	}
 
 	pair_summary <- do.call(rbind, pair_rows)

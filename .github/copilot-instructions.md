@@ -1,5 +1,5 @@
 # GTAC Treemap - Overview & Agent Guidance
-*Last Updated: 2026-08-18*
+*Last Updated: 2026-08-20*
 
 This is the centralized agent instruction document for the `gtac-treemap` repository. 
 
@@ -28,7 +28,7 @@ The `production` folder uses an R-based machine learning pipeline (likely using 
 2. **Follow Sequence**: When debugging imputation bugs, agents must track data flow sequentially from `00_Library` → `02_Target_Data_Prep` → `01_Reference_Data_Prep` → `03_Imputation` → `04_Evaluation_zonal` → `05_Assembly` → `06_Evaluation_national`.
 3. **Deep Context Location**: For detailed architectural steps, inputs/outputs structure, and exact script purposes, load and read `docs/agent-context/agent-context.md`.
 4. **Documentation Sync**: Any changes made to the pipeline should consider updates to `production/Documentation` and inline `.R` script comments.
-5. **Changelog Updates**: Automatically update the `CHANGELOG.md` file in the repository root whenever you make significant methodological changes to the pipeline or logic. Do not log standard bug fixes, formatting, or minor script adjustments—focus strictly on meaningful modifications to the methodology.
+5. **Changelog Updates**: When you make significant methodological changes or notable refactors, ask the user whether they want a changelog entry. If they say yes, draft a proposed addition for `CHANGELOG.md`. Do not log standard bug fixes, formatting, or minor script adjustments—focus strictly on meaningful modifications to methodology or structure.
 6. **Known Bugs Tracker**: Keep a list of known bugs and fixes in `docs/agent-context/known-bugs-and-fixes.md` to retain knowledge across sessions.
 7. **Safe Editing**: Never overwrite content blindly. Always read existing content, understand the context, and carefully apply changes.
 8. **Recency Tracking**: Whenever you modify this `copilot-instructions.md` file, update the '*Last Updated: [Date]*' line at the top of the file to the current date.
