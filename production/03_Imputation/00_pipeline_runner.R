@@ -5,6 +5,9 @@ gc()
 # User inputs
 # =======================================================
 
+# Run-level timing stamp used in output report filenames.
+run_timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
+
 # Runner stage controls (preferred location)
 # ------------------------------------------
 # These toggles standardize orchestration control in the pipeline runner.
@@ -64,6 +67,105 @@ restore_runner_script_paths <- function() {
   list2env(runner_script_paths, envir = .GlobalEnv)
 }
 
+# Timing helpers
+timing_log <- data.frame(
+  run_timestamp = character(),
+  zone = integer(),
+  step = character(),
+  status = character(),
+  start_time = character(),
+  end_time = character(),
+  duration_seconds = numeric(),
+  notes = character(),
+  stringsAsFactors = FALSE
+)
+
+timing_output_dir <- NA_character_
+timing_report_path <- NA_character_
+
+append_timing_row <- function(zone_id,
+                              step_name,
+                              status,
+                              start_time,
+                              end_time,
+                              notes = NA_character_) {
+  duration_seconds <- as.numeric(difftime(end_time, start_time, units = "secs"))
+  timing_log <<- rbind(
+    timing_log,
+    data.frame(
+      run_timestamp = run_timestamp,
+      zone = as.integer(zone_id),
+      step = as.character(step_name),
+      status = as.character(status),
+      start_time = format(start_time, "%Y-%m-%d %H:%M:%S"),
+      end_time = format(end_time, "%Y-%m-%d %H:%M:%S"),
+      duration_seconds = round(duration_seconds, 3),
+      notes = ifelse(is.na(notes), "", as.character(notes)),
+      stringsAsFactors = FALSE
+    )
+  )
+}
+
+run_timed_step <- function(zone_id,
+                           step_name,
+                           enabled = TRUE,
+                           skip_reason = "Step disabled by runner toggle.",
+                           code) {
+  code_expr <- substitute(code)
+
+  if (!isTRUE(enabled)) {
+    now_time <- Sys.time()
+    append_timing_row(
+      zone_id = zone_id,
+      step_name = step_name,
+      status = "skipped",
+      start_time = now_time,
+      end_time = now_time,
+      notes = skip_reason
+    )
+    return(invisible(NULL))
+  }
+
+  step_start <- Sys.time()
+  step_end <- step_start
+  step_status <- "completed"
+  step_notes <- NA_character_
+
+  on.exit({
+    append_timing_row(
+      zone_id = zone_id,
+      step_name = step_name,
+      status = step_status,
+      start_time = step_start,
+      end_time = step_end,
+      notes = step_notes
+    )
+  }, add = TRUE)
+
+  tryCatch(
+    {
+      eval(code_expr, envir = parent.frame())
+      step_end <- Sys.time()
+      invisible(NULL)
+    },
+    error = function(e) {
+      step_status <<- "failed"
+      step_notes <<- conditionMessage(e)
+      step_end <<- Sys.time()
+      stop(e)
+    }
+  )
+}
+
+write_timing_report <- function() {
+  if (is.na(timing_report_path)) {
+    return(invisible(NULL))
+  }
+
+  write.csv(timing_log, timing_report_path, row.names = FALSE)
+  message(glue::glue("Step timing report written: {timing_report_path}"))
+}
+
 ################################################################
 # END USER INPUTS
 ################################################################
@@ -103,12 +205,21 @@ message(glue::glue("  eval_type_list after runner filters: {paste(eval_type_list
 ##############################################################################
 
 ptm_start <- Sys.time() # Processing time: Start
+pipeline_error <- NULL
+
+tryCatch({
 
 message(paste0("Running imputation preparation for year: ", year_input))
 
 # PASS variables to `01_setup_project_env.R` to SET project directory for each year
 if (isTRUE(run_stage_setup_project_env)) {
   source(projectInput_script) # calls TreeMap Library and installs any necessary packages
+
+  timing_output_dir <- glue::glue("{project_dir}/00_Run_Reports")
+  if (!dir.exists(timing_output_dir)) {
+    dir.create(timing_output_dir, recursive = TRUE)
+  }
+  timing_report_path <- glue::glue("{timing_output_dir}/{project_name}_step_timing_report_{run_timestamp}.csv")
 } else {
   stop("run_stage_setup_project_env must be TRUE for this runner. Project environment setup is required.")
 }
@@ -122,9 +233,10 @@ for (zone_input in zones_list){
   
   ptm_zone_imp <- Sys.time()
   
-  # load project inputs RDS
-  load(glue::glue('production/03_Imputation/params/{project_name}_imputation_inputs.RDS'))
-  restore_runner_script_paths()
+  run_timed_step(zone_input, "Load project inputs RDS", TRUE, code = {
+    load(glue::glue('production/03_Imputation/params/{project_name}_imputation_inputs.RDS'))
+    restore_runner_script_paths()
+  })
 
   # Reuse existing zonal params when available unless override is requested.
   cur_zone <- glue::glue('z{zone_input}')
@@ -138,30 +250,32 @@ for (zone_input in zones_list){
   expected_zonal_params_dir <- glue::glue('{raw_outputs_dir}{cur_zone_zero}/params')
   expected_zonal_env <- glue::glue('{expected_zonal_params_dir}/{expected_output_name}_env.RDS')
 
-  if (!override_zonal_params && file.exists(expected_zonal_env)) {
-    message(glue::glue('Reusing existing zonal params for zone {zone_input}: {expected_zonal_env}'))
-    load(expected_zonal_env)
-    restore_runner_script_paths()
-  } else {
-    if (!isTRUE(run_stage_setup_zonal_env)) {
-      stop(glue::glue(
-        "run_stage_setup_zonal_env is FALSE, but zonal params for zone {zone_input} must be built or refreshed. Set run_stage_setup_zonal_env <- TRUE."
-      ))
-    }
-
-    if (override_zonal_params) {
-      message(glue::glue('override_zonal_params is TRUE. Rebuilding zonal params for zone {zone_input}.'))
+  run_timed_step(zone_input, "Resolve zonal params env", TRUE, code = {
+    if (!override_zonal_params && file.exists(expected_zonal_env)) {
+      message(glue::glue('Reusing existing zonal params for zone {zone_input}: {expected_zonal_env}'))
+      load(expected_zonal_env)
+      restore_runner_script_paths()
     } else {
-      message(glue::glue('No existing zonal params found for zone {zone_input}. Building new zonal params.'))
-    }
+      if (!isTRUE(run_stage_setup_zonal_env)) {
+        stop(glue::glue(
+          "run_stage_setup_zonal_env is FALSE, but zonal params for zone {zone_input} must be built or refreshed. Set run_stage_setup_zonal_env <- TRUE."
+        ))
+      }
 
-    # PASS variables to `02_setup_zonal_env.R` to SET variables by zone
-    source(zoneInput_script)
+      if (override_zonal_params) {
+        message(glue::glue('override_zonal_params is TRUE. Rebuilding zonal params for zone {zone_input}.'))
+      } else {
+        message(glue::glue('No existing zonal params found for zone {zone_input}. Building new zonal params.'))
+      }
 
-    if (!file.exists(expected_zonal_env)) {
-      stop(glue::glue('Expected zonal params RDS was not created: {expected_zonal_env}'))
+      # PASS variables to `02_setup_zonal_env.R` to SET variables by zone
+      source(zoneInput_script)
+
+      if (!file.exists(expected_zonal_env)) {
+        stop(glue::glue('Expected zonal params RDS was not created: {expected_zonal_env}'))
+      }
     }
-  }
+  })
 
   required_zone_objects <- c(
     'output_name',
@@ -183,38 +297,46 @@ for (zone_input in zones_list){
     stop(glue::glue('Zonal output_name mismatch for zone {zone_input}. Expected {expected_output_name}, found {output_name}. Set override_zonal_params <- TRUE to rebuild.'))
   }
 
-  if (isTRUE(run_stage_model_build)) {
-    # SOURCE script 01 to build the imputation model for each zone
-    message(paste0("Building imputation model for zone: ", zone_input))
-    source(buildImputation_script)
-  } else {
-    message("---------------------------------------------------------------------------")
-    message("Skipping model building as `run_stage_model_build` was set to FALSE. Moving to imputation...")
-  }
+  run_timed_step(
+    zone_input,
+    "Build imputation model",
+    isTRUE(run_stage_model_build),
+    "run_stage_model_build is FALSE.",
+    {
+      # SOURCE script 01 to build the imputation model for each zone
+      message(paste0("Building imputation model for zone: ", zone_input))
+      source(buildImputation_script)
+    }
+  )
   
-  if (isTRUE(run_stage_imputation)) {
-    
-    # SOURCE script 02 to run the imputation model for each zone
-    message(paste0("Applying imputation model for zone: ", zone_input))
-    source(runImputation_script)
-    
-    # SOURCE script 03 to assemble the imputation outputs tiles into a single raster
-    if (isTRUE(run_stage_assemble_imputation)) {
+  run_timed_step(
+    zone_input,
+    "Run imputation",
+    isTRUE(run_stage_imputation),
+    "run_stage_imputation is FALSE.",
+    {
+      # SOURCE script 02 to run the imputation model for each zone
+      message(paste0("Applying imputation model for zone: ", zone_input))
+      source(runImputation_script)
+    }
+  )
+
+  run_timed_step(
+    zone_input,
+    "Assemble imputation rasters",
+    isTRUE(run_stage_imputation) && isTRUE(run_stage_assemble_imputation),
+    "run_stage_imputation or run_stage_assemble_imputation is FALSE.",
+    {
+      # SOURCE script 03 to assemble the imputation outputs tiles into a single raster
       message(paste0("Assembling imputation tiles into final imputation raster for zone: ", zone_input))
       source(assembleImputation_script)
-    } else {
-      message("---------------------------------------------------------------------------")
-      message("Skipping raster assembly as `run_stage_assemble_imputation` was set to FALSE.")
     }
-    
-    #############################################################################
-    message(paste0("Imputation complete for zone: ", zone_input, ". Moving to evaluation..."))
-    print(Sys.time() - ptm_zone_imp)
-    message("---------------------------------------------------------------------------")
-  } else {
-    message("---------------------------------------------------------------------------")
-    message("Skipping imputation as `run_stage_imputation` was set to FALSE. Moving to evaluation...")
-  }
+  )
+
+  #############################################################################
+  message(paste0("Imputation complete for zone: ", zone_input, ". Moving to evaluation..."))
+  print(Sys.time() - ptm_zone_imp)
+  message("---------------------------------------------------------------------------")
   
   ############################################################## 
   # Run evaluation for zone
@@ -222,54 +344,60 @@ for (zone_input in zones_list){
   
   ptm_zone_eval <- Sys.time()
   
-  if (isTRUE(run_stage_evaluation)) {
-    # SOURCE eval scripts: 
-    
-    # NOTE: OOB Model evaluation is done by default in the 01_build_imputation step.
-    
-    if("TargetLayerComparison" %in% eval_type_list) {
-      # SOURCE target layer comparison
+  run_timed_step(
+    zone_input,
+    "Evaluation - TargetLayerComparison",
+    isTRUE(run_stage_evaluation) && "TargetLayerComparison" %in% eval_type_list,
+    "run_stage_evaluation is FALSE or TargetLayerComparison not enabled.",
+    {
       message("Performing target layer comparison")
       source(targetLayerComparison_script)
     }
-    
-    if("OOB_manual" %in% eval_type_list) {  
-      # SOURCE OOB evaluation
+  )
+
+  run_timed_step(
+    zone_input,
+    "Evaluation - OOB_manual",
+    isTRUE(run_stage_evaluation) && "OOB_manual" %in% eval_type_list,
+    "run_stage_evaluation is FALSE or OOB_manual not enabled.",
+    {
       message("Performing manual OOB evaluation")
       source(OOBEvaluation_script)
     }
-    
-    if("CV" %in% eval_type_list) {
-      # SOURCE cross-validation
+  )
+
+  run_timed_step(
+    zone_input,
+    "Evaluation - CV",
+    isTRUE(run_stage_evaluation) && "CV" %in% eval_type_list,
+    "run_stage_evaluation is FALSE or CV not enabled.",
+    {
       message("Performing cross-validation")
       source(CV_script)
     }
-  } else {
-    message("---------------------------------------------------------------------------")
-    message("Skipping evaluation as `run_stage_evaluation` was set to FALSE. Moving to report generation...")
-  }
+  )
   
-  if (isTRUE(run_stage_report_generation)) {
-    # SOURCE eval report generator
-    message("Generating evaluation reports...")
-    if (length(eval_type_list) == 0) {
-      message("No evaluation types enabled after runner filters. Skipping report generation loop.")
+  run_timed_step(
+    zone_input,
+    "Generate evaluation reports",
+    isTRUE(run_stage_report_generation),
+    "run_stage_report_generation is FALSE.",
+    {
+      message("Generating evaluation reports...")
+      if (length(eval_type_list) == 0) {
+        message("No evaluation types enabled after runner filters. Skipping report generation loop.")
+      }
+
+      # For each evaluation type specified
+      for (i in seq_along(eval_type_list)) {
+        eval_type_in <- eval_type_list[i]
+
+        message(glue::glue("Generating evaluation report for {eval_type_in}"))
+        source(reportGenerator_script)
+        eval_figs_list <- list() # re-initialize list for next loop
+      }
     }
-    # SOURCE eval report generator
-    # For each evaluation type specified
-    for (i in seq_along(eval_type_list)) {
-    
-    # set eval type
-      eval_type_in <- eval_type_list[i]
-    
-      message(glue::glue("Generating evaluation report for {eval_type_in}"))
-      source(reportGenerator_script)
-      eval_figs_list <- list() # re-initialize list for next loop
-  }
-  } else {
-    message("---------------------------------------------------------------------------")
-    message("Skipping evaluation report generation as `run_stage_report_generation` was set to FALSE.")
-  }
+  )
 
   
   
@@ -279,13 +407,25 @@ for (zone_input in zones_list){
   # Assemble attribute layers
   #############################################################
   
-  if (isTRUE(run_stage_assemble_attribute)) {
-    message("Assembling attribute layers...")
-    source(assembleAttribute_script)
-  } else {
-    message("---------------------------------------------------------------------------")
-    message("Skipping layer assembly as `run_stage_assemble_attribute` was set to FALSE.")
-  }
+  run_timed_step(
+    zone_input,
+    "Assemble attribute layers",
+    isTRUE(run_stage_assemble_attribute),
+    "run_stage_assemble_attribute is FALSE.",
+    {
+      message("Assembling attribute layers...")
+      source(assembleAttribute_script)
+    }
+  )
+
+  append_timing_row(
+    zone_id = zone_input,
+    step_name = "Zone total",
+    status = "completed",
+    start_time = ptm_zone_imp,
+    end_time = Sys.time(),
+    notes = NA_character_
+  )
   
   
   #############################################################
@@ -330,7 +470,14 @@ for (zone_input in zones_list){
                           "run_eval_target_layer_comparison",
                           "run_eval_oob_manual",
                           "run_eval_cv",
-                          "exportEvalReportStats")))
+                          "exportEvalReportStats",
+                          "run_timestamp",
+                          "timing_log",
+                          "timing_output_dir",
+                          "timing_report_path",
+                          "append_timing_row",
+                          "run_timed_step",
+                          "write_timing_report")))
   gc()
   
 } # end of loop over zone
@@ -352,3 +499,19 @@ message("!    Imputation and Evaluation complete, script run successfully!      
 message("!==================================================================!")
 
 print(Sys.time() - ptm_start)
+
+}, error = function(e) {
+  pipeline_error <<- e
+  message("!==================================================================!")
+  message("!    Imputation pipeline stopped due to an error. See details below. !")
+  message("!==================================================================!")
+  message(conditionMessage(e))
+})
+
+write_timing_report()
+
+if (!is.null(pipeline_error)) {
+  message("Elapsed time before failure:")
+  print(Sys.time() - ptm_start)
+  stop(pipeline_error)
+}
