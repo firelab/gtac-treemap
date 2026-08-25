@@ -87,144 +87,184 @@ for (zone_input in zones_list) {
 
   for (layer_name in expected_layers) {
     layer_path <- glue::glue("{target_dir_mask_z}/{layer_name}.tif")
-    layer_exists <- file.exists(layer_path)
 
-    if (!layer_exists) {
-      issues <- append_issue(issues,
-                             zone_input = zone_input,
-                             layer_name = layer_name,
-                             issue_type = "missing_layer",
-                             detail = "Expected layer file not found.",
-                             file_path = layer_path)
+    layer_result <- tryCatch(
+      withCallingHandlers(
+        {
+          layer_exists <- file.exists(layer_path)
 
-      zone_layer_rows <- rbind(zone_layer_rows,
-                               data.frame(zone = zone_input,
-                                          layer = layer_name,
-                                          file_path = layer_path,
-                                          file_exists = FALSE,
-                                          tag_count = 0,
-                                          TM_STAGE = NA_character_,
-                                          TM_SCRIPT = NA_character_,
-                                          TM_YEAR = NA_character_,
-                                          TM_STUDY_AREA = NA_character_,
-                                          TM_ZONE = NA_character_,
-                                          TM_MASK_SOURCE_LAYER = NA_character_,
-                                          TM_EVT_GP_REMAP_TABLE = NA_character_,
-                                          TM_EVT_GP_RECLASS_SOURCE = NA_character_,
-                                          TM_DAYMET_VAR = NA_character_,
-                                          TM_DAYMET_BASELINE = NA_character_,
-                                          stringsAsFactors = FALSE))
-      next
-    }
+          if (!layer_exists) {
+            issues <<- append_issue(issues,
+                                    zone_input = zone_input,
+                                    layer_name = layer_name,
+                                    issue_type = "missing_layer",
+                                    detail = "Expected layer file not found.",
+                                    file_path = layer_path)
 
-    tag_map <- kv_to_named_vector(extract_metag_kv(layer_path))
+            data.frame(zone = zone_input,
+                       layer = layer_name,
+                       file_path = layer_path,
+                       file_exists = FALSE,
+                       tag_count = 0,
+                       TM_STAGE = NA_character_,
+                       TM_SCRIPT = NA_character_,
+                       TM_YEAR = NA_character_,
+                       TM_STUDY_AREA = NA_character_,
+                       TM_ZONE = NA_character_,
+                       TM_MASK_SOURCE_LAYER = NA_character_,
+                       TM_EVT_GP_REMAP_TABLE = NA_character_,
+                       TM_EVT_GP_RECLASS_SOURCE = NA_character_,
+                       TM_DAYMET_VAR = NA_character_,
+                       TM_DAYMET_BASELINE = NA_character_,
+                       stringsAsFactors = FALSE)
+          } else {
+            tag_map <- kv_to_named_vector(extract_metag_kv(layer_path))
 
-    # Required base tags on all produced layers.
-    for (tag_key in required_base_tags) {
-      tag_val <- get_tag_value(tag_map, tag_key)
-      if (is.na(tag_val) || !nzchar(tag_val)) {
-        issues <- append_issue(issues,
-                               zone_input = zone_input,
-                               layer_name = layer_name,
-                               issue_type = "missing_required_tag",
-                               detail = glue::glue("Required tag '{tag_key}' is missing or empty."),
-                               file_path = layer_path)
+          # Required base tags on all produced layers.
+          for (tag_key in required_base_tags) {
+            tag_val <- get_tag_value(tag_map, tag_key)
+            if (is.na(tag_val) || !nzchar(tag_val)) {
+              issues <<- append_issue(issues,
+                                      zone_input = zone_input,
+                                      layer_name = layer_name,
+                                      issue_type = "missing_required_tag",
+                                      detail = glue::glue("Required tag '{tag_key}' is missing or empty."),
+                                      file_path = layer_path)
+            }
+          }
+
+          # Config-aligned checks.
+          tag_year <- get_tag_value(tag_map, "TM_YEAR")
+          tag_study_area <- get_tag_value(tag_map, "TM_STUDY_AREA")
+          tag_zone <- get_tag_value(tag_map, "TM_ZONE")
+
+          if (!is.na(tag_year) && tag_year != as.character(year_input)) {
+            issues <<- append_issue(issues,
+                                    zone_input = zone_input,
+                                    layer_name = layer_name,
+                                    issue_type = "year_mismatch",
+                                    detail = glue::glue("TM_YEAR='{tag_year}' does not match config year_input='{year_input}'."),
+                                    file_path = layer_path)
+          }
+
+          if (!is.na(tag_study_area) && tag_study_area != as.character(study_area)) {
+            issues <<- append_issue(issues,
+                                    zone_input = zone_input,
+                                    layer_name = layer_name,
+                                    issue_type = "study_area_mismatch",
+                                    detail = glue::glue("TM_STUDY_AREA='{tag_study_area}' does not match config study_area='{study_area}'."),
+                                    file_path = layer_path)
+          }
+
+          if (!is.na(tag_zone) && tag_zone != as.character(zone_input)) {
+            issues <<- append_issue(issues,
+                                    zone_input = zone_input,
+                                    layer_name = layer_name,
+                                    issue_type = "zone_mismatch",
+                                    detail = glue::glue("TM_ZONE='{tag_zone}' does not match loop zone '{zone_input}'."),
+                                    file_path = layer_path)
+          }
+
+          # Family-specific checks.
+          if (layer_name %in% climate_layers) {
+            tag_mask_source <- get_tag_value(tag_map, "TM_MASK_SOURCE_LAYER")
+            if (!identical(tag_mask_source, "evt_gp.tif")) {
+              issues <<- append_issue(issues,
+                                      zone_input = zone_input,
+                                      layer_name = layer_name,
+                                      issue_type = "daymet_mask_mismatch",
+                                      detail = "Expected TM_MASK_SOURCE_LAYER='evt_gp.tif' for climate layer.",
+                                      file_path = layer_path)
+            }
+
+            tag_daymet_var <- get_tag_value(tag_map, "TM_DAYMET_VAR")
+            if (!identical(tag_daymet_var, layer_name)) {
+              issues <<- append_issue(issues,
+                                      zone_input = zone_input,
+                                      layer_name = layer_name,
+                                      issue_type = "daymet_var_mismatch",
+                                      detail = glue::glue("Expected TM_DAYMET_VAR='{layer_name}'."),
+                                      file_path = layer_path)
+            }
+
+            if (is.na(get_tag_value(tag_map, "TM_DAYMET_BASELINE"))) {
+              issues <<- append_issue(issues,
+                                      zone_input = zone_input,
+                                      layer_name = layer_name,
+                                      issue_type = "missing_daymet_baseline",
+                                      detail = "Expected TM_DAYMET_BASELINE tag for climate layer.",
+                                      file_path = layer_path)
+            }
+          }
+
+          if (layer_name %in% disturbance_layers) {
+            tag_mask_source <- get_tag_value(tag_map, "TM_MASK_SOURCE_LAYER")
+            if (!identical(tag_mask_source, "evt_gp_remap.tif")) {
+              issues <<- append_issue(issues,
+                                      zone_input = zone_input,
+                                      layer_name = layer_name,
+                                      issue_type = "disturbance_mask_mismatch",
+                                      detail = "Expected TM_MASK_SOURCE_LAYER='evt_gp_remap.tif' for disturbance layer.",
+                                      file_path = layer_path)
+            }
+          }
+
+            data.frame(zone = zone_input,
+                       layer = layer_name,
+                       file_path = layer_path,
+                       file_exists = TRUE,
+                       tag_count = length(tag_map),
+                       TM_STAGE = get_tag_value(tag_map, "TM_STAGE"),
+                       TM_SCRIPT = get_tag_value(tag_map, "TM_SCRIPT"),
+                       TM_YEAR = tag_year,
+                       TM_STUDY_AREA = tag_study_area,
+                       TM_ZONE = tag_zone,
+                       TM_MASK_SOURCE_LAYER = get_tag_value(tag_map, "TM_MASK_SOURCE_LAYER"),
+                       TM_EVT_GP_REMAP_TABLE = get_tag_value(tag_map, "TM_EVT_GP_REMAP_TABLE"),
+                       TM_EVT_GP_RECLASS_SOURCE = get_tag_value(tag_map, "TM_EVT_GP_RECLASS_SOURCE"),
+                       TM_DAYMET_VAR = get_tag_value(tag_map, "TM_DAYMET_VAR"),
+                       TM_DAYMET_BASELINE = get_tag_value(tag_map, "TM_DAYMET_BASELINE"),
+                       stringsAsFactors = FALSE)
+          }
+        },
+        warning = function(w) {
+          issues <<- append_issue(issues,
+                                  zone_input = zone_input,
+                                  layer_name = layer_name,
+                                  issue_type = "layer_check_warning",
+                                  detail = conditionMessage(w),
+                                  file_path = layer_path)
+          invokeRestart("muffleWarning")
+        }
+      ),
+      error = function(e) {
+        issues <<- append_issue(issues,
+                                zone_input = zone_input,
+                                layer_name = layer_name,
+                                issue_type = "layer_check_error",
+                                detail = conditionMessage(e),
+                                file_path = layer_path)
+
+        data.frame(zone = zone_input,
+                   layer = layer_name,
+                   file_path = layer_path,
+                   file_exists = file.exists(layer_path),
+                   tag_count = NA_integer_,
+                   TM_STAGE = NA_character_,
+                   TM_SCRIPT = NA_character_,
+                   TM_YEAR = NA_character_,
+                   TM_STUDY_AREA = NA_character_,
+                   TM_ZONE = NA_character_,
+                   TM_MASK_SOURCE_LAYER = NA_character_,
+                   TM_EVT_GP_REMAP_TABLE = NA_character_,
+                   TM_EVT_GP_RECLASS_SOURCE = NA_character_,
+                   TM_DAYMET_VAR = NA_character_,
+                   TM_DAYMET_BASELINE = NA_character_,
+                   stringsAsFactors = FALSE)
       }
-    }
+    )
 
-    # Config-aligned checks.
-    tag_year <- get_tag_value(tag_map, "TM_YEAR")
-    tag_study_area <- get_tag_value(tag_map, "TM_STUDY_AREA")
-    tag_zone <- get_tag_value(tag_map, "TM_ZONE")
-
-    if (!is.na(tag_year) && tag_year != as.character(year_input)) {
-      issues <- append_issue(issues,
-                             zone_input = zone_input,
-                             layer_name = layer_name,
-                             issue_type = "year_mismatch",
-                             detail = glue::glue("TM_YEAR='{tag_year}' does not match config year_input='{year_input}'."),
-                             file_path = layer_path)
-    }
-
-    if (!is.na(tag_study_area) && tag_study_area != as.character(study_area)) {
-      issues <- append_issue(issues,
-                             zone_input = zone_input,
-                             layer_name = layer_name,
-                             issue_type = "study_area_mismatch",
-                             detail = glue::glue("TM_STUDY_AREA='{tag_study_area}' does not match config study_area='{study_area}'."),
-                             file_path = layer_path)
-    }
-
-    if (!is.na(tag_zone) && tag_zone != as.character(zone_input)) {
-      issues <- append_issue(issues,
-                             zone_input = zone_input,
-                             layer_name = layer_name,
-                             issue_type = "zone_mismatch",
-                             detail = glue::glue("TM_ZONE='{tag_zone}' does not match loop zone '{zone_input}'."),
-                             file_path = layer_path)
-    }
-
-    # Family-specific checks.
-    if (layer_name %in% climate_layers) {
-      tag_mask_source <- get_tag_value(tag_map, "TM_MASK_SOURCE_LAYER")
-      if (!identical(tag_mask_source, "evt_gp.tif")) {
-        issues <- append_issue(issues,
-                               zone_input = zone_input,
-                               layer_name = layer_name,
-                               issue_type = "daymet_mask_mismatch",
-                               detail = "Expected TM_MASK_SOURCE_LAYER='evt_gp.tif' for climate layer.",
-                               file_path = layer_path)
-      }
-
-      tag_daymet_var <- get_tag_value(tag_map, "TM_DAYMET_VAR")
-      if (!identical(tag_daymet_var, layer_name)) {
-        issues <- append_issue(issues,
-                               zone_input = zone_input,
-                               layer_name = layer_name,
-                               issue_type = "daymet_var_mismatch",
-                               detail = glue::glue("Expected TM_DAYMET_VAR='{layer_name}'."),
-                               file_path = layer_path)
-      }
-
-      if (is.na(get_tag_value(tag_map, "TM_DAYMET_BASELINE"))) {
-        issues <- append_issue(issues,
-                               zone_input = zone_input,
-                               layer_name = layer_name,
-                               issue_type = "missing_daymet_baseline",
-                               detail = "Expected TM_DAYMET_BASELINE tag for climate layer.",
-                               file_path = layer_path)
-      }
-    }
-
-    if (layer_name %in% disturbance_layers) {
-      tag_mask_source <- get_tag_value(tag_map, "TM_MASK_SOURCE_LAYER")
-      if (!identical(tag_mask_source, "evt_gp_remap.tif")) {
-        issues <- append_issue(issues,
-                               zone_input = zone_input,
-                               layer_name = layer_name,
-                               issue_type = "disturbance_mask_mismatch",
-                               detail = "Expected TM_MASK_SOURCE_LAYER='evt_gp_remap.tif' for disturbance layer.",
-                               file_path = layer_path)
-      }
-    }
-
-    zone_layer_rows <- rbind(zone_layer_rows,
-                             data.frame(zone = zone_input,
-                                        layer = layer_name,
-                                        file_path = layer_path,
-                                        file_exists = TRUE,
-                                        tag_count = length(tag_map),
-                                        TM_STAGE = get_tag_value(tag_map, "TM_STAGE"),
-                                        TM_SCRIPT = get_tag_value(tag_map, "TM_SCRIPT"),
-                                        TM_YEAR = tag_year,
-                                        TM_STUDY_AREA = tag_study_area,
-                                        TM_ZONE = tag_zone,
-                                        TM_MASK_SOURCE_LAYER = get_tag_value(tag_map, "TM_MASK_SOURCE_LAYER"),
-                                        TM_EVT_GP_REMAP_TABLE = get_tag_value(tag_map, "TM_EVT_GP_REMAP_TABLE"),
-                                        TM_EVT_GP_RECLASS_SOURCE = get_tag_value(tag_map, "TM_EVT_GP_RECLASS_SOURCE"),
-                                        TM_DAYMET_VAR = get_tag_value(tag_map, "TM_DAYMET_VAR"),
-                                        TM_DAYMET_BASELINE = get_tag_value(tag_map, "TM_DAYMET_BASELINE"),
-                                        stringsAsFactors = FALSE))
+    zone_layer_rows <- rbind(zone_layer_rows, layer_result)
   }
 
   # Cross-layer consistency checks for this zone.

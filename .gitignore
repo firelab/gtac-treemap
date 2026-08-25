@@ -1,5 +1,5 @@
 # Setup Dirs file
-/production/00_Library/setup_dirs.R
+production/00_Library/setup_dirs.local.example.R
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -139,4 +139,4 @@ dmypy.json
 *.Rhistory
 .Rhistory
 .Rapp.history
-production/00_Library/setup_dirs.R
+.lintr

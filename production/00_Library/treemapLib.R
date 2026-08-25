@@ -41,11 +41,16 @@ new.packages <- tryCatch(
 if(length(new.packages) > 0) install.packages(new.packages)
 
 # load all packages
-vapply(list.of.packages, library, logical(1L),
-       character.only = TRUE, logical.return = TRUE)
+load_project_package <- function(pkg) {
+  suppressPackageStartupMessages(
+    library(pkg, character.only = TRUE, logical.return = TRUE, warn.conflicts = FALSE)
+  )
+}
+
+vapply(list.of.packages, load_project_package, logical(1L))
 
 # remove unused objects
-rm(list.of.packages, new.packages)
+rm(list.of.packages, new.packages, load_project_package)
 
 #########################################################################
 # General options

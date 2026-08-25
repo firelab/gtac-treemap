@@ -14,27 +14,27 @@ source(zonal_input_script)
 # General settings
 #----------------------------------------#
 # define year
-year_input <- "2023"
+year_input <- "2024"
 
 # define project area
 study_area <- "CONUS"
 
 # define zones to run; options are "all" or a vector of zone numbers, e.g., c(1,2,3)
-#zones_to_run <- "all"
-zones_to_run <- c(1)
+zones_to_run <- "all"
+#zones_to_run <- c(1)
 
 # project name; if NULL defaults to glue::glue('{year_input}_Production')
 project_name <- NULL
-project_name <- "2023_refactor_test"
+#project_name <- "2023_refactor_test_v2"
 
 # target_data_version; if NUL defaults to glue::glue("v{year_input}")
 target_data_version <- NULL
-target_data_version <- "2023_refactor_test"
+#target_data_version <- "2023_refactor_test_v2"
 
 overwrite_target_layers <- TRUE
 
 # path to zone-specific EVT GP reclassifications; relative to home_dir 
-zonal_evt_gp_reclass_path_base <- "01_Data/11_EVG/zonal_evt_gp_reclass_LF2020.csv"
+zonal_evt_gp_reclass_path_base <- "01_Data/11_EVG/zonal_evt_gp_reclass_LF2024.csv"
 
 # list of target vars expected
 #---------------------------------------#
@@ -70,7 +70,7 @@ ncores <- 6
 visualize_tiles <- FALSE
 
 # export intermediate files for debugging
-export_intermediate_dist_rasters <- TRUE
+export_intermediate_dist_rasters <- FALSE
 
 # visualize intermediate files for debugging
 visualize_dist_rasters <- FALSE

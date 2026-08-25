@@ -12,10 +12,22 @@ extract_metag_kv <- function(raster_obj) {
   paste0(tag_df$name, "=", tag_df$value)
 }
 
+normalize_kv_pairs <- function(kv_pairs) {
+  if (length(kv_pairs) == 0) {
+    return(character(0))
+  }
+
+  keys <- sub("=.*$", "", kv_pairs)
+  keep_idx <- !duplicated(keys, fromLast = TRUE)
+  kv_pairs[keep_idx]
+}
+
 kv_to_named_vector <- function(kv_pairs) {
   if (length(kv_pairs) == 0) {
     return(stats::setNames(character(0), character(0)))
   }
+
+  kv_pairs <- normalize_kv_pairs(kv_pairs)
 
   keys <- sub("=.*$", "", kv_pairs)
   vals <- sub("^[^=]*=", "", kv_pairs)
@@ -52,7 +64,8 @@ persist_raster_metadata_tags <- function(raster_path,
     existing_kv <- existing_kv[!grepl("^TM_", existing_kv)]
   }
 
-  final_kv <- unique(c(existing_kv, metadata_kv))
+  final_kv <- normalize_kv_pairs(c(existing_kv, metadata_kv))
+  metadata_kv <- normalize_kv_pairs(metadata_kv)
   tmp_raster_path <- glue::glue("{raster_path}.tmp_meta.tif")
 
   if (file.exists(tmp_raster_path)) {
@@ -103,7 +116,7 @@ build_common_tm_lineage_tags <- function(stage,
     glue::glue("TM_ZONE={zone_input}")
   )
 
-  unique(c(inherited_tags, base_tags, extra_tags))
+  normalize_kv_pairs(c(inherited_tags, base_tags, extra_tags))
 }
 
 write_raster_with_lineage <- function(raster_obj,
@@ -115,5 +128,5 @@ write_raster_with_lineage <- function(raster_obj,
 
   # Persist lineage using GDAL metadata rewrite because terra::metags<- does not
   # reliably survive a reopen on this stack. Fail fast if tags do not round-trip.
-  persist_raster_metadata_tags(out_path, unique(lineage_tags), replace_tm_tags = TRUE)
+  persist_raster_metadata_tags(out_path, normalize_kv_pairs(lineage_tags), replace_tm_tags = TRUE)
 }

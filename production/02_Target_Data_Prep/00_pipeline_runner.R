@@ -9,9 +9,10 @@ run_stage_03_crop_mask_resample_daymet <- TRUE
 
 # Eval toggles
 run_eval_04_check_lineage_metadata <- TRUE
-run_eval_05_count_px <- F
-run_eval_06_sample_target_layers <- F
-run_eval_07_plot_xtable_density <- FALSE
+run_eval_05_count_px <- TRUE
+run_eval_06_sample_target_layers <- TRUE
+run_eval_07_plot_xtable_density <- TRUE
+run_eval_diagnose_disturbance_parity <- 
 
 # Final assembly toggle
 run_stage_08_make_national_tifs_vrts <- FALSE
@@ -24,7 +25,8 @@ script_path = c(
     "production/02_Target_Data_Prep/05_eval_count_px_target_layers.R",
     "production/02_Target_Data_Prep/06_eval_random_samples_of_target_layer_values.R",
     "production/02_Target_Data_Prep/07_eval_plot_target_layer_and_xtable_value_histograms.R",
-    "production/02_Target_Data_Prep/08_make_national_vrts_and_tifs.R"
+    "production/02_Target_Data_Prep/08_make_national_vrts_and_tifs.R",
+    "production/08_Non_production/06_Misc_Testing/run_dist_test.R"
     
   )
 run = c(
@@ -35,7 +37,8 @@ run = c(
     run_eval_05_count_px,
     run_eval_06_sample_target_layers,
     run_eval_07_plot_xtable_density,
-    run_stage_08_make_national_tifs_vrts
+    run_stage_08_make_national_tifs_vrts,
+    run_eval_diagnose_disturbance_parity
     
   )
 

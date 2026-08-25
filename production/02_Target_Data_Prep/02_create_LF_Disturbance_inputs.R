@@ -209,6 +209,7 @@ for(zone_input in zones_list){
   message("Looping over tiles: Getting most recent year of change from Landfire stack")
   
   cl <- NULL
+  tile_progress <- NULL
   tryCatch({
     # set up dopar
     cl <- makeCluster(ncores, outfile = glue::glue("{tmp_dir}/cl_report.txt"))
@@ -236,11 +237,18 @@ for(zone_input in zones_list){
       stop(glue::glue("One or more workers could not open shared VRT path: {lf_dist_vrt_path}"))
     }
     
-    # foreach loop dopar over tiles
-    f <- foreach(i = 1:length(tiles),
-                 .packages= c("terra", "magrittr", "glue"),
-                 .export=c("tmp_dir", "rcl_fire_matrix", "rcl_ind_matrix", "rcl_index_to_year")
-    ) %dopar% {
+    total_tiles <- length(tiles)
+    tile_chunk_size <- max(1, floor(total_tiles / max(1, ncores * 4)))
+    tile_chunks <- split(seq_len(total_tiles), ceiling(seq_len(total_tiles) / tile_chunk_size))
+    tile_progress <- utils::txtProgressBar(min = 0, max = total_tiles, style = 3)
+    processed_tiles <- 0
+
+    # foreach loop dopar over tiles in chunks so progress can be updated on main process
+    for (tile_idx in tile_chunks) {
+      foreach(i = tile_idx,
+              .packages= c("terra", "magrittr", "glue"),
+              .export=c("tmp_dir", "rcl_fire_matrix", "rcl_ind_matrix", "rcl_index_to_year")
+      ) %dopar% {
     
     # for testing
     #i = 1
@@ -251,9 +259,6 @@ for(zone_input in zones_list){
     # read raster tile into memory
     tile <- terra::rast(fn) %>%
       terra::trim(value = NA)
-    
-    # read landfire data as vrt
-    #lf_dist <- terra::vrt(lf_files$path, filename = glue::glue("{tmp_dir}/lf_dist.vrt"), options = "-separate", overwrite = TRUE)
     
     # Crop landfire disturbance layers to tile
     #---------------------------------------------#
@@ -307,9 +312,19 @@ for(zone_input in zones_list){
     
     gc()
     
-    } # end loop over tiles
+      } # end loop over tiles in chunk
+
+      processed_tiles <- processed_tiles + length(tile_idx)
+      utils::setTxtProgressBar(tile_progress, processed_tiles)
+    }
+
+    close(tile_progress)
+    tile_progress <- NULL
   },
   finally = {
+    if (!is.null(tile_progress)) {
+      try(close(tile_progress), silent = TRUE)
+    }
     if (!is.null(cl)) {
       try(stopCluster(cl), silent = TRUE)
     }
@@ -366,7 +381,6 @@ for(zone_input in zones_list){
     terra::classify(fire_years_reclass) 
   
   # reclassify to binary indicator of insect and disease (ind) over all years
-
   lf_ind_binary <-
     lf_ind_years %>%
     terra::classify(ind_years_reclass) 
@@ -411,17 +425,16 @@ for(zone_input in zones_list){
   
   dist_year <- terra::merge(lf_fire_years, lf_ind_years) %>% # merge fire and slow loss 
     terra::app(function(x) model_year - x ) %>% # calculate years since disturbance 
-    terra::classify(na_value_year_rcl) %>% # set no data values
-    project_if_needed(target_crs = target_crs) %>% # project only when needed
+    terra::classify(cbind(NAValue,NAValue_year)) %>% # set no data values
+    terra::project(output_crs) %>% # make sure it's in the desired projection
     terra::extend(zmask, fill = NAValue_year) %>% # make sure extents match
-    terra::crop(zmask, mask = TRUE) 
+    terra::crop(zmask, mask = TRUE) # crop and mask
   
   dist_code <- terra::merge(lf_fire_binary, lf_ind_binary) %>% # merge fire and slow loss
-    terra::classify(na_value_code_rcl) %>% # set no data values
-    project_if_needed(target_crs = target_crs) %>% # project only when needed
+    terra::classify(cbind(NAValue,NAValue_code)) %>% # set no data values
+    terra::project(output_crs) %>% # make sure it's in the desired projection
     terra::extend(zmask, fill = NAValue_code) %>% # make sure extents match
-    terra::crop(zmask) %>%
-    terra::mask(zmask)# apply mask
+    terra::crop(zmask, mask = TRUE) # crop and mask
       
   if(visualize_dist_rasters){
     message("visualizing disturbance rasters")

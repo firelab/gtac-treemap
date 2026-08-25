@@ -109,6 +109,7 @@ diagnose_disturbance_parity <- function(
   # Intermediates may be absent if export_intermediate_dist_rasters is FALSE.
   stage_files <- data.frame(
     stage = c(
+      "evt_gp",
       "lf_fire_years",
       "lf_ind_years",
       "lf_fire_binary",
@@ -117,6 +118,7 @@ diagnose_disturbance_parity <- function(
       "disturb_code"
     ),
     filename = c(
+      "evt_gp.tif",
       "lf_fire_years.tif",
       "lf_ind_years.tif",
       "lf_fire_binary.tif",
@@ -212,8 +214,10 @@ diagnose_disturbance_parity <- function(
   summary_csv <- file.path(output_dir, paste0(zone_label, "_stage_comparison_summary.csv"))
   write.csv(compare_summary, summary_csv, row.names = FALSE)
 
+  # Identify the first stage where a compared raster is not identical.
+  # `isTRUE()` is scalar and cannot be used on a whole column here.
   first_div <- compare_summary[
-    compare_summary$compared & !isTRUE(compare_summary$identical),
+    compare_summary$compared & (is.na(compare_summary$identical) | !compare_summary$identical),
     , drop = FALSE
   ]
 

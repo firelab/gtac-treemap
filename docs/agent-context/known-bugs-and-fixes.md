@@ -2,6 +2,38 @@
 
 This document tracks known bugs, gotchas, tricky edge cases, and their corresponding fixes across the GTAC Treemap repository to retain knowledge across sessions.
 
+## 2026-08-24 - Lineage Tag Key Collisions Cause False Metadata Verification Failures
+
+- Symptoms:
+	- `write_raster_with_lineage()` fails in disturbance output writes with errors like:
+		- `TM_SCRIPT: expected '01_crop_and_mask_LF_data_by_zone.R', found '02_create_LF_Disturbance_inputs.R'`
+	- Failures occur when inherited mask lineage (`extract_metag_kv(zmask_source)`) is combined with current-script lineage in `build_common_tm_lineage_tags()`.
+- Root cause:
+	- Lineage tags were assembled as character vectors and deduplicated by full string, not by key.
+	- When `inherited_tags` and `base_tags` both contained keys like `TM_SCRIPT` but with different values, both entries remained.
+	- `kv_to_named_vector()` then preserved duplicate names, leading to ambiguous key lookup during `validate_raster_metadata_tags()`.
+- Fix implemented:
+	- In `production/00_Library/lineageLib.R`:
+		- Added `normalize_kv_pairs()` to deduplicate metadata by key with deterministic precedence (`fromLast = TRUE`, so later tags override earlier ones).
+		- Updated `kv_to_named_vector()` to normalize input before conversion.
+		- Updated `persist_raster_metadata_tags()` to normalize both final written tags and expected verification tags.
+		- Updated `build_common_tm_lineage_tags()` to normalize merged inherited/base/extra tags.
+		- Updated `write_raster_with_lineage()` to normalize `lineage_tags` before persistence.
+- Follow-up:
+	- This prevents inherited `TM_*` values from overriding current script metadata and stabilizes lineage checks in downstream scripts.
+
+## 2026-08-20 - False `First divergence stage` Report in Disturbance Parity Diagnostic
+
+- Symptoms:
+	- `diagnose_disturbance_parity.R` logs `First divergence stage: lf_fire_years` even when summary rows show `lf_fire_years` is identical and divergence occurs later (for example at `disturb_year`/`disturb_code`).
+- Root cause:
+	- In `production/08_Non_production/06_Misc_Testing/diagnose_disturbance_parity.R`, the first-divergence filter used `!isTRUE(compare_summary$identical)`.
+	- `isTRUE()` is scalar, so with a full logical column it returns `FALSE`, causing the filter to include all compared rows and incorrectly pick the first stage.
+- Fix implemented:
+	- Replaced the filter with row-wise logic:
+		- `compare_summary$compared & (is.na(compare_summary$identical) | !compare_summary$identical)`
+	- This now correctly identifies the first actually non-identical stage.
+
 ## 2026-08-20 - Lineage `TM_*` GeoTIFF Tags Not Persisting After Write
 
 - Symptoms:
