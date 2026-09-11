@@ -211,7 +211,7 @@ targetDataProjectInputs <- function(year_input,
     target_dir = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/"),
     target_dir_mask = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/masked/"),
     target_dir_eval = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/eval/"),
-    target_dir_layer_comparison = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/eval/Value_Comparison_X_table_Target_Layers/target_layer_vectors/"),
+    target_dir_layer_comparison = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/eval/Value_Comparison_X_table_Target_Layers/"),
     target_dir_layer_pixel_counts = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/{target_data_version}/eval/layer_pixel_counts/"),
     target_dir_vrts = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/v{year_input}/national_vrts/"), 
     target_dir_vrt_tifs = glue::glue("{home_dir}/03_Outputs/05_Target_Rasters/v{year_input}/national_tifs/")
@@ -248,7 +248,6 @@ targetDataProjectInputs <- function(year_input,
   
   # Do a gut-check print of all paths and variables
   message("Target Data Project Inputs:")
-  message(glue::glue("zones to run: {zones_to_run}"))
   message(glue::glue("home_dir: {home_dir}"))
   message(glue::glue("data_dir: {data_dir}"))
   message(glue::glue("project_dir: {project_dir}"))
@@ -260,7 +259,5 @@ targetDataProjectInputs <- function(year_input,
   message(glue::glue("evc_path: {evc_path}"))
   message(glue::glue("evh_path: {evh_path}"))
   message(glue::glue("evt_path: {evt_path}"))
-  message(glue::glue("zonal_evt_gp_reclass_path: {zonal_evt_gp_reclass_path}"))
-  message(glue::glue("overwrite target layers: {overwrite_target_layers}"))
 
 }

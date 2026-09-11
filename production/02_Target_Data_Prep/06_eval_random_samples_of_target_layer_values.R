@@ -103,7 +103,7 @@ for (zone_input in zones_list) {
   message(glue::glue("Getting sample target data values from zone {zone_input}"))
 
   current_zone_key <- zone_key(zone_input)
-  zone_out_dir <- file.path(target_dir_layer_comparison, current_zone_key)
+  zone_out_dir <- file.path(target_dir_layer_comparison, "target_layer_vectors",current_zone_key)
   if (!dir.exists(zone_out_dir)) {
     dir.create(zone_out_dir, recursive = TRUE, showWarnings = FALSE)
   }

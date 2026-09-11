@@ -104,7 +104,7 @@ target_vars_for_eval <- c(clim_vars,
 
 # x table path, relative to home_dir
 # used for target layer evaluation and comparison
-xtable_path_base <- glue::glue("/03_Outputs/06_Reference_Data/v2024/02_X_table_CONUS/x_table_complete_CONUS_2024.csv")
+xtable_path_base <- glue::glue("/03_Outputs/06_Reference_Data/v2024/02_X_table_CONUS/X_Table2024.csv")
 
 
 # Global terra opts
