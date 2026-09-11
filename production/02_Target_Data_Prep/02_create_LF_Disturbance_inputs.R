@@ -107,9 +107,13 @@ message("Setting up reclassification")
 
 # list codes that correspond to disturbance of interest
 # ranges taken from karin riley's reclass script "reclass_Landfire_disturbance_rasters_for_tree_list.py"
+# values > 2000 are for 2024 disturbance and onward, where classification schema changed and new codes were added.
 # watch out for code 16 - water 
-fire_codes <- c(seq(10,15,1), seq(17,234,1), seq(470,504,1), seq(770,804, 1), seq(970,1002,1)) 
-ind_codes <- c(seq(540,564,1), seq(840,854,1), seq(861, 863, 1), seq(1040,1062,1))
+fire_codes <- c(seq(10,15,1), seq(17,234,1), seq(470,504,1), seq(770,804, 1), seq(970,1002,1),  
+seq(2011, 2024), seq(2480,2487), seq(2490,2497), seq(2500,2507))
+ind_codes <- c(seq(540,564,1), seq(840,854,1), seq(861, 863, 1), seq(1040,1062,1),
+seq(2540,2547), seq(2550, 2557), seq(2560,2567), seq(2580,2587) )
+
 
 # Create matrices for reclassifying
 #---------------------------------------------#
@@ -118,7 +122,7 @@ ind_codes <- c(seq(540,564,1), seq(840,854,1), seq(861, 863, 1), seq(1040,1062,1
 NAValue = NA
 
 # list all possible codes 
-nums <- c(-9999, seq(0, 1133, 1))
+nums <- c(-9999, -1111, seq(0, 2733, 1))
 
 # list numbers
 rcl_fire <- nums
