@@ -37,10 +37,10 @@ TreeMap contains 22-band 30 x 30m resolution gridded map images for each year an
 
 ## Data Access: 
 
-* **TreeMap Data Explorer:[https://apps.fs.usda.gov/lcms-viewer/treemap.html](https://apps.fs.usda.gov/lcms-viewer/treemap.html) Interactive data exploration and visualization tool for TreeMap data products.
-* ![TreeMap Explorer](./docs/img/treemap_explorer_fortypcd.png)
+* **TreeMap Data Explorer:** [https://apps.fs.usda.gov/lcms-viewer/treemap.html](https://apps.fs.usda.gov/lcms-viewer/treemap.html) Interactive data exploration and visualization tool for TreeMap data products.
+![TreeMap Explorer](./docs/img/treemap_explorer_fortypcd.png)
 * **TreeMap Raster Data Gateway:** [https://data.fs.usda.gov/geodata/rastergateway/treemap/](https://data.fs.usda.gov/geodata/rastergateway/treemap/) Data download for CONUS-wide attribute layers. 
-* ![TreeMap Raster Data Gateway](./docs/img/treemap_rdg_gif.gif)
+![TreeMap Raster Data Gateway](./docs/img/treemap_rdg_gif.gif)
 
 ## Methods
 

@@ -21,7 +21,7 @@ study_area <- "CONUS"
 
 # define zones to run; options are "all" or a vector of zone numbers, e.g., c(1,2,3)
 zones_to_run <- "all"
-#zones_to_run <- c(1)
+#zones_to_run <- c(seq(12, 66, 1), 98, 99)
 
 # project name; if NULL defaults to glue::glue('{year_input}_Production')
 project_name <- NULL
