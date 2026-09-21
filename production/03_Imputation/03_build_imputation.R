@@ -4,7 +4,7 @@
 # Updated script written by Lila Leatherman (Lila.Leatherman@usda.gov)
 # With contributions from Abhinav Shrestha (abhinav.shrestha@usda.gov) and Scott Zimmer (scott.zimmer@usda.gov)
 
-# Last updated: 12/30/2024
+# Last updated: 8/18/26
 
 # This script accomplishes the following tasks: 
 # - BUILD and save x and y tables
@@ -103,46 +103,46 @@ plot_df %<>%
 row.names(plot_df) <- NULL
 row.names(plot_df) <- plot_df$tm_id
 
-# # Inspect input variables - check for values in expected ranges
-# #-------------------------------------------------------------------#
-# 
-# ##### PLOT
-# message(glue::glue("plotting x table variables for pre-model QA: exporting to {raw_outputs_dir}"))
-# 
-# facet_n = ceiling(sqrt(length(xvars)))
-# 
-# png(glue::glue("{raw_outputs_dir}/model_eval/{cur_zone_zero}_xtable_summary.png"),
-#     width =2000, height = 2000)
-# 
-# par(mar=c(3,3,3,3),
-#     mfrow = c(facet_n, 4))
-# 
-# for(i in 1:length(xvars)) {
-#   
-#   hist(as.numeric(plot_df[,xvars[i]]),
-#        xlab = "n",
-#        ylab = xvars[i],
-#        main = xvars[i])
-#   
-# }
-# dev.off()
-# 
-# 
-# #### EXPORT CSV USING SKIMR package
-# skim_out <- plot_df %>%
-#   mutate(evt_gp_remap = as.numeric(evt_gp_remap),
-#          disturb_code_bin = as.numeric(disturb_code_bin)) %>%
-#   skimr::skim()%>%
-#   select(skim_variable, 
-#          numeric.mean, numeric.sd, numeric.p0, numeric.p25, numeric.p50, numeric.p75, numeric.p100) %>%
-#   filter(skim_variable %notin% c("tm_id", "zone", "plt_cn")) %>%
-#   as_tibble() %>%
-#   rename("variable" = skim_variable) %>%
-#   rename_with(., ~ gsub("numeric.", "", .x))
-# 
-# #str(skim_out)
-# 
-# write.csv(skim_out, glue::glue("{raw_outputs_dir}/model_eval/{cur_zone_zero}_xtable_summary.csv"), row.names = FALSE)
+# Inspect input variables - check for values in expected ranges
+#-------------------------------------------------------------------#
+
+##### PLOT
+message(glue::glue("plotting x table variables for pre-model QA: exporting to {raw_outputs_dir}"))
+
+facet_n = ceiling(sqrt(length(xvars)))
+
+png(glue::glue("{raw_outputs_dir}/model_eval/{cur_zone_zero}_xtable_summary.png"),
+    width =2000, height = 2000)
+
+par(mar=c(3,3,3,3),
+    mfrow = c(facet_n, 4))
+
+for(i in 1:length(xvars)) {
+  
+  hist(as.numeric(plot_df[,xvars[i]]),
+       xlab = "n",
+       ylab = xvars[i],
+       main = xvars[i])
+  
+}
+dev.off()
+
+
+#### EXPORT CSV USING SKIMR package
+skim_out <- plot_df %>%
+  mutate(evt_gp_remap = as.numeric(evt_gp_remap),
+         disturb_code_bin = as.numeric(disturb_code_bin)) %>%
+  skimr::skim()%>%
+  select(skim_variable, 
+         numeric.mean, numeric.sd, numeric.p0, numeric.p25, numeric.p50, numeric.p75, numeric.p100) %>%
+  filter(skim_variable %notin% c("tm_id", "zone", "plt_cn")) %>%
+  as_tibble() %>%
+  rename("variable" = skim_variable) %>%
+  rename_with(., ~ gsub("numeric.", "", .x))
+
+#str(skim_out)
+
+write.csv(skim_out, glue::glue("{raw_outputs_dir}/model_eval/{cur_zone_zero}_xtable_summary.csv"), row.names = FALSE)
 
 # Create X table - orig (aka training table)
 # ---------------------------------------------------------#
@@ -166,7 +166,10 @@ row.names(Y_df) <- plot_df$tm_id
 # -----------------------------------------------------------------------#
 message("Building imputation model")
 
-set.seed(56789)
+# Conditionally set seed for reproducibility of model build step
+if (model_set_seed) {
+  set.seed(model_seed_value)
+}
 
 yai <- yaImpute::yai(X_df, Y_df,
                      method = "randomForest",
@@ -192,7 +195,7 @@ X_df %>%
          tm_id = plot_df$tm_id,
          disturb_code = plot_df$disturb_code, 
          evt_gp = plot_df$evt_gp) %>%
-  # remove x and y coords from export
+  # remove x and y coords from export for data privacy reasons
   select(-c(point_x, point_y)) %>%
   write.csv(., xtable_path_model)
 
