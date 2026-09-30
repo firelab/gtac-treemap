@@ -18,12 +18,12 @@ run_stage_imputation <- TRUE
 run_stage_assemble_imputation <- TRUE
 run_stage_evaluation <- TRUE
 run_stage_report_generation <- TRUE
-run_stage_assemble_attribute <- TRUE
+run_stage_assemble_attribute <- FALSE
 
 # Optional evaluation sub-stage toggles.
 run_eval_target_layer_comparison <- TRUE
 run_eval_cv <- TRUE
-run_eval_oob_manual <- TRUE
+run_eval_oob_manual <- FALSE
 
 #=======================================================================
 
@@ -37,7 +37,6 @@ zoneInput_script <- "production/03_Imputation/02_setup_zonal_env.R"
 buildImputation_script <- "production/03_Imputation/03_build_imputation.R"
 runImputation_script <- "production/03_Imputation/04_run_imputation.R"
 assembleImputation_script <- "production/03_Imputation/05_assemble_imputation_rasters.R"
-buildRasterAttr_script <- "production/03_Imputation/06_build_imputation_raster_attribute_tables.R"
 
 # Evaluation scripts
 targetLayerComparison_script <- "production/04_Evaluation_zonal/01_target_layer_comparison.R"
@@ -48,6 +47,7 @@ reportGenerator_script <- "production/04_Evaluation_zonal/04a_run_zonal_report_m
 # Attribute layer assembly script
 assembleAttribute_script <- "production/04_Evaluation_zonal/05_assemble_attribute_layers.R"
 
+
 runner_script_paths <- list(
   config_script = config_script,
   projectInput_script = projectInput_script,
@@ -55,7 +55,6 @@ runner_script_paths <- list(
   buildImputation_script = buildImputation_script,
   runImputation_script = runImputation_script,
   assembleImputation_script = assembleImputation_script,
-  buildRasterAttr_script = buildRasterAttr_script,
   targetLayerComparison_script = targetLayerComparison_script,
   OOBEvaluation_script = OOBEvaluation_script,
   CV_script = CV_script,
@@ -277,31 +276,41 @@ for (zone_input in zones_list){
     }
   })
 
-  required_zone_objects <- c(
-    'output_name',
-    'model_path',
-    'xtable_path_model',
-    'target_dir',
-    'raw_outputs_dir',
-    'assembled_dir',
-    'eval_dir',
-    'tile_dir',
-    'params_dir'
-  )
-  missing_zone_objects <- required_zone_objects[!vapply(required_zone_objects, exists, logical(1), inherits = TRUE)]
-  if (length(missing_zone_objects) > 0) {
-    stop(glue::glue('Missing required zonal object(s) for zone {zone_input}: {paste(missing_zone_objects, collapse = ", ")}'))
-  }
+    required_zone_objects <- c(
+      "output_name",
+      "model_path",
+      "model_exists_for_reuse",
+      "xtable_path_model",
+      "target_dir",
+      "raw_outputs_dir",
+      "assembled_dir",
+      "eval_dir",
+      "tile_dir",
+      "params_dir"
+    )
 
-  if (!identical(output_name, expected_output_name)) {
-    stop(glue::glue('Zonal output_name mismatch for zone {zone_input}. Expected {expected_output_name}, found {output_name}. Set override_zonal_params <- TRUE to rebuild.'))
+    missing_zone_objects <- required_zone_objects[!vapply(required_zone_objects, exists, logical(1), inherits = TRUE)]
+    if (length(missing_zone_objects) > 0) {
+      stop(glue::glue('Missing required zonal object(s) for zone {zone_input}: {paste(missing_zone_objects, collapse = ", ")}'))
+    }
+
+    if (!identical(output_name, expected_output_name)) {
+      stop(glue::glue("Zonal output_name mismatch for zone {zone_input}. Expected {expected_output_name}, found {output_name}. Set override_zonal_params <- TRUE to rebuild."))
+    }
+
+  reuse_existing_model <- isTRUE(model_exists_for_reuse) && file.exists(model_path)
+  build_model_enabled <- isTRUE(run_stage_model_build) && !reuse_existing_model
+  build_model_skip_reason <- if (!isTRUE(run_stage_model_build)) {
+    "run_stage_model_build is FALSE."
+  } else {
+    glue::glue("Reusing existing model from {model_path}; skipping model build stage.")
   }
 
   run_timed_step(
     zone_input,
     "Build imputation model",
-    isTRUE(run_stage_model_build),
-    "run_stage_model_build is FALSE.",
+    build_model_enabled,
+    build_model_skip_reason,
     {
       # SOURCE script 01 to build the imputation model for each zone
       message(paste0("Building imputation model for zone: ", zone_input))
@@ -450,7 +459,6 @@ for (zone_input in zones_list){
                           "buildImputation_script",
                           "runImputation_script",
                           "assembleImputation_script",
-                          "buildRasterAttr_script",
                           "targetLayerComparison_script",
                           "OOBEvaluation_script",
                           "CV_script",
@@ -470,7 +478,7 @@ for (zone_input in zones_list){
                           "run_eval_target_layer_comparison",
                           "run_eval_oob_manual",
                           "run_eval_cv",
-                          "exportEvalReportStats",
+                          "export_eval_report_stats",
                           "run_timestamp",
                           "timing_log",
                           "timing_output_dir",

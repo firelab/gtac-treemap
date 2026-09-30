@@ -2,6 +2,24 @@
 
 This document tracks known bugs, gotchas, tricky edge cases, and their corresponding fixes across the GTAC Treemap repository to retain knowledge across sessions.
 
+## 2026-09-29 - Imputation Default Tile Selection Only Ran Tile 1
+
+- Symptoms:
+	- `04_run_imputation.R` logs `working on tile 1 of 42!` and then immediately finishes the zone.
+	- `05_assemble_imputation_rasters.R` fails with a large pixel-count mismatch such as:
+		- `Imputed: 3082426`
+		- `Target: 69717604`
+- Root cause:
+	- In `production/03_Imputation/04_run_imputation.R`, the default tile selector used `seq_along(length(tiles))`.
+	- `length(tiles)` is a scalar, so `seq_along(length(tiles))` always returns `1` instead of `1:n_tiles`.
+	- As a result, only the first tile was imputed unless `which_tiles` was explicitly set.
+- Fix implemented:
+	- Replaced the selector with `seq_along(tiles)` so the default path includes every tile.
+	- Added validation that stops early if `which_tiles` is empty or contains indices outside `1:n_tiles`.
+- Follow-up:
+	- Remove any partial tile outputs for affected zones before rerunning so assembly only sees a complete, fresh tile set.
+	- Assembly now reads an imputation tile manifest and fails before mosaicking if any expected tile files are missing.
+
 ## 2026-08-24 - Lineage Tag Key Collisions Cause False Metadata Verification Failures
 
 - Symptoms:

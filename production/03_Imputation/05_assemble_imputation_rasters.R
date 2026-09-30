@@ -91,8 +91,36 @@ tile_list <- list.files(path = tile_dir, pattern = glue::glue("*k{k}.tif$"), rec
 # filter to tiles of interest - match tile name
 tile_list <- tile_list[str_detect(tile_list, tile_name)]
 
+if (length(tile_list) == 0) {
+  stop(glue::glue("No imputation tiles were found for zone {zone_num} in {tile_dir}."))
+}
+
+tile_manifest_path <- glue::glue("{params_dir}/{output_name}_tile_manifest.RDS")
+if (file.exists(tile_manifest_path)) {
+  tile_manifest <- readRDS(tile_manifest_path)
+  missing_tile_files <- tile_manifest$expected_tile_files[!file.exists(tile_manifest$expected_tile_files)]
+
+  if (length(missing_tile_files) > 0) {
+    missing_tile_labels <- basename(missing_tile_files)
+    preview_count <- min(length(missing_tile_labels), 10)
+    missing_tile_preview <- paste(missing_tile_labels[seq_len(preview_count)], collapse = ", ")
+
+    stop(glue::glue(
+      "Imputation tile completeness check failed for zone {zone_num}: missing {length(missing_tile_files)} of {length(tile_manifest$expected_tile_files)} expected tile files. Missing tiles include: {missing_tile_preview}"
+    ))
+  }
+
+  message(glue::glue(
+    "Imputation tile completeness check passed for zone {zone_num}: found all {length(tile_manifest$expected_tile_files)} expected tile files."
+  ))
+} else {
+  message(glue::glue(
+    "No tile manifest found for zone {zone_num}; skipping pre-assembly completeness check."
+  ))
+}
+
 # load tiles as .vrt
-vrt <- terra::vrt(tile_list, filename = glue::glue('{tmp_dir}/t_assemble.tif'),
+vrt <- terra::vrt(tile_list, filename = glue::glue("{tmp_dir}/t_assemble.tif"),
                   overwrite = TRUE)
 
 # extend to match dimension / number of NAs in target raster

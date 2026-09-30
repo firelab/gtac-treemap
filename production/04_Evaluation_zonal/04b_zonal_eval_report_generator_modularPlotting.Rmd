@@ -592,7 +592,7 @@ evalType_subDir <- evalTypeDir_dict[[{eval_type_in}]]
 
 saveRDS(evaluation_reportStats_list, file = glue::glue("{eval_dir}/{evalType_subDir}/{output_name}_{eval_type_in}_STATS.RDS"))
 
-if (exportEvalReportStats == TRUE){
+if (export_eval_report_stats == TRUE){
   evalReportRDS <- readRDS(glue::glue("{eval_dir}/{evalType_subDir}/{output_name}_{eval_type_in}_STATS.RDS"))
   listObjects_fromEvalRDS <- evalRDS_toFlexTables(evalReportRDS)
   listObjects_toWord(listObjects = listObjects_fromEvalRDS, 

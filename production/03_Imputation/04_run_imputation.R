@@ -44,8 +44,8 @@ yai <- readr::read_rds(model_path)
 message(glue::glue("Loaded model from {model_path}"))
 
 # get names of variables included in model
-model_vars <- names(yai$xRefs)
-model_vars %<>% str_subset("point_", negate = TRUE) %>% sort() # remove point_x and point_y as these are calculated tile by tile in the imputation step
+model_vars_names <- names(yai$xRefs)
+model_vars <- model_vars_names %>% str_subset("point_", negate = TRUE) %>% sort() # remove point_x and point_y as these are calculated tile by tile in the imputation step
 
 # Load target rasters
 # ---------------------------------------------------------- #
@@ -86,13 +86,13 @@ rs2 <- subset(rs2, model_vars)
 px_count <- data.frame(global(rs2, fun = "notNA"))
 na_count <- data.frame(global(rs2, fun = "isNA"))
 
-if (!identical(min(px_count[,1]), max(px_count[,1]))) {
+if (!identical(min(px_count[, 1]), max(px_count[, 1]))) {
   stop("ERROR: Target layers have different numbers of valid pixels. Check px_count object for details.")
 } else {
   message("Target layers all have identical numbers of valid pixels.")
 }
 
-if (!identical(min(na_count[,1]), max(na_count[,1]))) {
+if (!identical(min(na_count[, 1]), max(na_count[, 1]))) {
   stop("ERROR: Target layers have different numbers of NA pixels. Check na_count object for details.")
 } else {
   message("Target layers all have identical numbers of NA pixels.")
@@ -117,12 +117,14 @@ if (!is.na(aoi_path)) {
   lf_crs <- terra::crs(rs2)
   
   # crop and mask
-  aoi <- terra::vect(aoi_path) %>% terra::project(lf_crs)
+  aoi <- terra::vect(aoi_path)%>% terra::project(lf_crs)
   rs2 <- terra::crop(rs2, aoi, mask = TRUE)
   
   gc()
   
-} else { print("using extent of input raster stack as AOI") }
+} else {
+  print("using extent of input raster stack as AOI") 
+}
 
 ##################################################################
 #Set up for applying imputation
@@ -153,7 +155,7 @@ agg <- terra::aggregate(rs2[[1]], fact = tile_size,
 # subset the raster and create temporary files
 # tiles with only NA values are omitted
 # the function returns file names for the temporary files
-tiles <- rs2 %>%    
+tiles <- rs2 %>%   
   terra::makeTiles(agg, paste0(tempfile(), "_.tif"), na.rm = TRUE)
 
 # garbage collector
@@ -168,7 +170,7 @@ p <- terra::init(agg, "cell") %>%
   terra::as.polygons(values  = TRUE)
 
 names(p) <- "cell"
-p$cell <- seq(1:nrow(p))
+p$cell <- seq_len(nrow(p))
 
 # # plot tiles
 # plot(rs2[[2]], legend = FALSE)
@@ -180,9 +182,34 @@ p$cell <- seq(1:nrow(p))
 n_tiles <- length(tiles)
 
 # if which_tiles is NA, default to all tiles
-if(is.na(which_tiles[1])) {
-  which_tiles <- 1:length(tiles)
+if (is.na(which_tiles[1])) {
+  which_tiles <- seq_along(tiles)
 }
+
+if (!length(which_tiles)) {
+  stop("ERROR: No tiles were selected for imputation.")
+}
+
+invalid_tiles <- setdiff(which_tiles, seq_len(n_tiles))
+if (length(invalid_tiles) > 0) {
+  stop(glue::glue(
+    "ERROR: which_tiles contains invalid tile indices: {paste(invalid_tiles, collapse = ', ')}. Valid tile range is 1 to {n_tiles}."
+  ))
+}
+
+tile_manifest_path <- glue::glue("{params_dir}/{output_name}_tile_manifest.RDS")
+tile_manifest <- list(
+  zone_num = zone_num,
+  output_name = output_name,
+  tile_dir = tile_dir,
+  tile_size = tile_size,
+  n_tiles = n_tiles,
+  which_tiles = sort(unique(as.integer(which_tiles))),
+  expected_tile_files = glue::glue("{tile_dir}{output_name}_tile{sort(unique(as.integer(which_tiles)))}.tif"),
+  created_at = as.character(Sys.time())
+)
+saveRDS(tile_manifest, tile_manifest_path)
+message(glue::glue("Saved imputation tile manifest: {tile_manifest_path}"))
 
 
 # Set up parallel processing
@@ -191,13 +218,24 @@ message("  Setting up parallel processing...")
 
 # set up dopar
 cl <- parallel::makeCluster(ncores)
-#doParallel::registerDoParallel(cl)
-doSNOW::registerDoSNOW(cl)
+backend <- tryCatch(
+  {
+    doParallel::registerDoParallel(cl)
+    "doParallel"
+  },
+  error = function(e) {
+    message("doParallel registration failed; falling back to doSNOW.")
+    doSNOW::registerDoSNOW(cl)
+    "doSNOW"
+  }
+)
+
+message(glue::glue("Using parallel backend: {backend}"))
 
 
 # load packages to each cluster
 parallel::clusterCall(cl, function() {
-  library(yaImpute);
+  library(yaImpute)
   library(randomForest)
 })
 
@@ -218,7 +256,7 @@ gc()
 message(glue::glue("Total tiles: {n_tiles}. Running over tiles {min(which_tiles)}
                  to {max(which_tiles)}!"))
 
-for(j in which_tiles) {
+for (j in which_tiles) {
   
   #j <- 1 # for test
   
@@ -267,9 +305,9 @@ for(j in which_tiles) {
   mout_list <- foreach(d = chunk_list, 
                        .packages = c("yaImpute"),
                        .noexport = c("yai"),
-                       .options.snow = list(preschedule = FALSE)) %dopar% {
-                         impute_row_optimize(dat = d, yai = yai)
-                       }
+                       .options.snow = list(preschedule = FALSE)) %dopar% { 
+                        impute_row_optimize(dat = d, yai = yai) # nolint: indentation_linter.
+                      }
 
   # Bind the nested list, with NA's filled in where they should be at the invalid indices
   final_vector <- rep(NA_integer_, nrow(mat_df))
@@ -307,15 +345,15 @@ for(j in which_tiles) {
 
   # export
   terra::writeRaster(tile_out,
-              glue::glue('{raw_outputs_dir}/raster/tiles/{output_name}_tile{j}.tif'),
-              datatype = "INT4U",
-              overwrite = TRUE)
+                     filename = glue::glue("{raw_outputs_dir}/raster/tiles/{output_name}_tile{j}.tif"),
+                     datatype = "INT4U",
+                     overwrite = TRUE)
 
   # Remove objects
   rm(mout_list)
   rm(mout)
   rm(tile_out)
-  #
+  
   gc() # end of work on this tile
   
   message(glue::glue("    done with tile {j} of {n_tiles}!"))

@@ -9,19 +9,31 @@
 # Load required packages
 #################################################################
 
+required_r_version <- "4.6.0"
+if (getRversion() < required_r_version) {
+  stop(
+    sprintf(
+      "TreeMap production scripts require R >= %s. Current R version: %s",
+      required_r_version,
+      as.character(getRversion())
+    ),
+    call. = FALSE
+  )
+}
+
 # packages required for this project
-list.of.packages <- c("glue", "this.path", "rprojroot", "terra", "tidyverse", 
+list_of_packages <- c("glue", "this.path", "rprojroot", "terra", "tidyverse", 
                       "magrittr", "tictoc", "caret", "randomForest", "ggplot2",
                       "Metrics", "foreach", "doParallel", "yaImpute", "docstring",
                       "stringr", "stringi", "devtools", "philentropy", "skimr",
-                      "data.table", "RSQLite", "sqldf", "gdalUtilities", "foreign", "gdtools",
-                      "doSNOW")
+                      "data.table", "RSQLite", "sqldf", "gdalUtilities", "foreign", 
+                      "gdtools", "doSNOW", "plotly")
 
 # #check for packages and install if needed
-new.packages <- tryCatch(
+new_packages <- tryCatch(
   
   # try to get list of packages installed
-  {suppressWarnings(list.of.packages[!(list.of.packages %in% installed.packages()[,"Package"])]) }, 
+  {suppressWarnings(list_of_packages[!(list_of_packages %in% installed.packages()[, "Package"])]) }, 
   
   error= function(cond) {
     message("Can't access list of packages")
@@ -31,10 +43,9 @@ new.packages <- tryCatch(
     # return value in case of error:
     NA
   }
-
-  )
+)
   
-if(length(new.packages) > 0) install.packages(new.packages)
+if (length(new_packages) > 0) install.packages(new_packages)
 
 # load all packages
 load_project_package <- function(pkg) {
@@ -43,10 +54,10 @@ load_project_package <- function(pkg) {
   )
 }
 
-vapply(list.of.packages, load_project_package, logical(1L))
+vapply(list_of_packages, load_project_package, logical(1L))
 
 # remove unused objects
-rm(list.of.packages, new.packages, load_project_package)
+rm(list_of_packages, new_packages, load_project_package)
 
 #########################################################################
 # General options
@@ -89,11 +100,11 @@ rm(this_path, this_dir, snames)
 # make a mode function
 mode <- function(x, na.rm){
   
-  if(missing(na.rm)) {
+  if (missing(na.rm)) {
     na.rm = FALSE
   }
   
-  if(na.rm == TRUE) {
+  if (na.rm == TRUE) {
     x <- x[!is.na(x)]
   }
   which.max(tabulate(x))
@@ -335,7 +346,7 @@ read_resilient_csv <- function(path) {
     )
 
     if (!is.null(warning_message) &&
-        grepl("invalid input found on input connection|embedded nul", warning_message, ignore.case = TRUE)) {
+          grepl("invalid input found on input connection|embedded nul", warning_message, ignore.case = TRUE)) {
       stop(warning_message)
     }
 
@@ -490,7 +501,7 @@ which.max.hightie <- function(x) {
   if(all(is.na(x))) {
     NA
   } else {
-    z <- which(x==max(x, na.rm = TRUE))
+    z <- which(x == max(x, na.rm = TRUE))
     as.integer(z[length(z)])
   }
 }
@@ -499,8 +510,7 @@ which.max.hightie <- function(x) {
 # Data download
 #######################################################
 
-download_attempt <- function(url,
-                             dir,
+download_attempt <- function(url,dir,
                              maxDownload_count = 5,
                              unzip = FALSE
                              ) {
@@ -515,14 +525,14 @@ download_attempt <- function(url,
   filename = s[length(s)]
   
   # set path for downloaded file
-  filepath = glue::glue('{dir}/{filename}')
+  filepath = glue::glue("{dir}/{filename}")
   
   message(glue::glue("output file: {filepath}"))
   
   repeat{
     tryCatch({download.file(url, filepath, mode = "wb", quiet = FALSE)
       downloadcount <- downloadcount + 1}, # successful download
-      error = function(e){error_count <-error_count + 1 # unsuccessful download, add to error count
+      error = function(e) {error_count <- error_count + 1 # unsuccessful download, add to error count
       print("Downloading did not work.")
       return(e)})
     if (downloadcount > 0){
@@ -547,7 +557,7 @@ download_attempt <- function(url,
   ##########################################################################
   # Unzip downloaded file if desired
   
-  if(unzip == TRUE & grepl(".zip$", filepath)) {
+  if (unzip == TRUE && grepl(".zip$", filepath)) {
     
     print("-- unzipping file")
     
@@ -563,8 +573,8 @@ download_attempt <- function(url,
     file.remove(zipfilename)
     print(paste0("-- removed ", gsub(dir, "", zipfilename)))
   
-    }
   }
+}
 
 #####################################################
 # Parallel processing
@@ -601,15 +611,18 @@ progress_foreach <- function(n){
 load_and_name_rasters <- function(flist_tif, n) {
   
   require(terra)
+  require(tidyverse)
+  require(stringr)
+  require(magrittr)
   
   # Objective: Load target rasters from a list into a single raster object
   
   # handle missing n param
-  if(missing(n)) {
+  if (missing(n)) {
     n <- NA
   }
   
-  if(!is.na(n)) {
+  if (!is.na(n)) {
     flist_tif <- flist_tif[n]
   }
   
@@ -633,27 +646,27 @@ load_and_name_rasters <- function(flist_tif, n) {
 # filter to target rasters of interest
 #####################################
 
-filter_disturbance_rasters <- function(flist_tif, dist_layer_type){
+filter_disturbance_rasters <- function(flist_tif, dist_layer_type) {
   
   # get list of disturbance rasters
   flist_dist <- flist_tif %>%
     str_subset("disturb") 
   
-  if(dist_layer_type == "LCMS") {
-  flist_dist %<>%
-      str_subset(glue::glue('{dist_layer_type}.tif'))  
-    }
+  if (dist_layer_type == "LCMS") {
+    flist_dist %<>%
+      str_subset(glue::glue("{dist_layer_type}.tif"))  
+  }
   
   
   # get list of all other rasters
   flist_nondist <- flist_tif %>%
     str_subset("disturb", negate = TRUE) 
 
-# recombine lists
-flist_tif <- c(flist_dist, flist_nondist) %>%
-  sort()
+  # recombine lists
+  flist_tif <- c(flist_dist, flist_nondist) %>%
+    sort()
 
-return(flist_tif)
+  return(flist_tif)
 
 }
 
@@ -691,6 +704,8 @@ fill_matrix_to_raster <- function(mout, ncol_r, nrow_r, row1) {
 ###########################################################################################
 
 get_pr_RF <- function(rf_in, X_df, var) {
+  
+  require(dplyr)
 
   # get predictions from random forest model and convert to data frame
   preds <- rf_in[[1]]$predicted
@@ -899,7 +914,7 @@ eval_cm_function <- function(t, noDataVal = NA) {
     # apply field names
     names(cm_t_classes) <- c("metric", levels_t)
     
-    }
+  }
   
   
 

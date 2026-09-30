@@ -4,11 +4,11 @@
 # 1. RUN SPECIFICATIONS
 #-----------------------------------------#
 year_input <- 2023
-zones_list <- c(1,13,35)
+zones_list <- c(1, 13, 35, 66)
 eval_type_list <- c("TargetLayerComparison", "CV")
 
-exportEvalReportStats <- TRUE
-override_zonal_params <- FALSE
+export_eval_report_stats <- TRUE
+override_zonal_params <- TRUE
 
 # 2. PROJECT INPUTS
 #-----------------------------------------#
@@ -24,6 +24,7 @@ model_year <- 2022
 model_version <- "2022_Production_newXtable"
 model_version_name <- "2022_Production"
 model_path <- NA # If NA, will use the default model path based on model_year and model_version_name. If a path is provided, will use that path instead of the default path.
+model_exists_for_reuse <- TRUE # TRUE or FALSE; if TRUE, will use the model specified in model_path OR fall back to the model_year and model_version_name. If FALSE, will build a new model using the parameters specified in this config file.
 model_set_seed <- TRUE # TRUE or FALSE; if TRUE, will set a seed for reproducibility of the model build step. If FALSE, will not set a seed and will produce a different model each time the model build step is run.
 model_seed_value <- 56789 # Model seed value if model_set_seed is TRUE. If model_set_seed is FALSE, this value will be ignored.
 
@@ -50,12 +51,17 @@ attributevars <- c("BALIVE", "GSSTK", "QMD", "SDIsum", "CANOPYPCT",
                    "CARBON_D", "CARBON_L", "CARBON_DOWN_DEAD", 
                    "TPA_DEAD", "TPA_LIVE")
 
-# 5. TEST APPLICATION (Zonal optional overrides)
+# 5. Parallelization settings
+#----------------------------------------#
+# Number of cores
+ncores <- 16
+
+# 6. TEST APPLICATION (Zonal optional overrides)
 #-----------------------------------------#
 aoi_path <- NA
 aoi_name <- NA
 
-# 6. INTERNAL PIPELINE GUARDS
+# 7. INTERNAL PIPELINE GUARDS
 #-----------------------------------------#
 # Exclude runner-only script path/runtime objects from saved project and zonal env files.
 saved_env_exclusions <- c(
