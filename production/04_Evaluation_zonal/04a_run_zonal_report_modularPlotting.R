@@ -143,6 +143,7 @@ rmd_path <- glue::glue("{this_dir}/04b_zonal_eval_report_generator_modularPlotti
 # set dir for temporary outputs - needs to be a place w/ write permissions for R (network drives aren't allowed)
 tmpout_dir <- tmp_dir
 
+
 # set default plot labels - these will be updated for each evaluation type
 plot_labels <- c("Imputed", "Observed")
 
@@ -321,25 +322,35 @@ names(rat_freq_all) <- eval_vars_cat
 # Render report
 #------------------------------------------#
 
-rmarkdown::render(rmd_path,
-                  output_format = report_format,
-                  output_file = glue::glue("{output_name}_eval_report_{eval_type}"),
-                  output_dir = tmpout_dir,
-                  #build df of params to share with rmd
-                  params = list(raster_name = output_name,
-                                zone_num = zone_num,
-                                eval_type = eval_type,
-                                eval_vars= eval_vars_cat,
-                                cms_path = cms_path, 
-                                unique_pltsZone = unique_pltsZone, 
-                                numPltsZone_XdfModel = numPltsZone_XdfModel, 
-                                percent_avlbPlts_imputed = percent_avlbPlts_imputed, 
-                                rat_x_catVarsSummary_df = rat_x_catVarsSummary_df)
-)
-
-if(eval_type %in% c("OOB", "CV")){
-    file.remove(tmp_figs_list)
+if (!dir.exists(tmpout_dir)) {
+  dir.create(tmpout_dir, recursive = TRUE)
 }
+
+figure_stage_dir <- tempfile(
+  pattern = glue::glue("{output_name}_{eval_type}_figures_"),
+  tmpdir = tmpout_dir
+)
+dir.create(figure_stage_dir, recursive = TRUE)
+
+rendered_report_path <- tryCatch(
+  rmarkdown::render(rmd_path,
+                    output_format = report_format,
+                    output_file = glue::glue("{output_name}_eval_report_{eval_type}"),
+                    output_dir = tmpout_dir,
+                    #build df of params to share with rmd
+                    params = list(raster_name = output_name,
+                                  zone_num = zone_num,
+                                  eval_type = eval_type,
+                                  eval_vars = eval_vars_cat,
+                                  cms_path = cms_path,
+                                  unique_pltsZone = unique_pltsZone,
+                                  numPltsZone_XdfModel = numPltsZone_XdfModel,
+                                  percent_avlbPlts_imputed = percent_avlbPlts_imputed,
+                                  rat_x_catVarsSummary_df = rat_x_catVarsSummary_df,
+                                  figure_stage_dir = figure_stage_dir)
+  ),
+  finally = unlink(figure_stage_dir, recursive = TRUE, force = TRUE)
+)
 
 # File Organization
 #------------------------------------------#
@@ -349,18 +360,33 @@ fileExtension <- document_formatExtensionDict[[report_format]]
 
 message("\n\nMoving rendered report from tmp directory to output directory...")
 
+report_output_dir <- glue::glue("{eval_dir}/04_Eval_Reports")
+if (!dir.exists(report_output_dir)) {
+  dir.create(report_output_dir, recursive = TRUE)
+}
+
+report_output_path <- file.path(
+  report_output_dir,
+  glue::glue("{output_name}_eval_report_{eval_type}{fileExtension}")
+)
 
 # move report from tmpout dir to desired out dir
-file.copy(from=glue::glue("{tmpout_dir}/{output_name}_eval_report_{eval_type}{fileExtension}"),
-          #to= glue::glue("{tmp_output_dir}/"), 
-          to = glue::glue("{eval_dir}/04_Eval_Reports/"),
-          overwrite = TRUE, recursive = FALSE,
-          copy.mode = TRUE)
+report_copy_succeeded <- file.copy(
+  from = rendered_report_path,
+  to = report_output_path,
+  overwrite = TRUE,
+  recursive = FALSE,
+  copy.mode = TRUE
+)
+
+if (!report_copy_succeeded) {
+  stop(glue::glue("Failed to copy rendered report to {report_output_path}."))
+}
 
 # remove file from tmp location
-file.remove(glue::glue("{tmpout_dir}/{output_name}_eval_report_{eval_type}{fileExtension}"))
+unlink(rendered_report_path)
 
-message(glue::glue("Report render complete! Output file: {eval_dir}/04_Eval_Reports/{output_name}_eval_report_{eval_type}{fileExtension}\n\n"))
+message(glue::glue("Report render complete! Output file: {report_output_path}\n\n"))
 
 #Sys.time() - ptm
 

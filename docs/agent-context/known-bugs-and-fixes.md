@@ -2,6 +2,51 @@
 
 This document tracks known bugs, gotchas, tricky edge cases, and their corresponding fixes across the GTAC Treemap repository to retain knowledge across sessions.
 
+## 2026-10-01 - CV Evaluation Report Failed Because `this_proj` Was Undefined
+
+- Symptoms:
+	- `TargetLayerComparison` reports rendered successfully, but CV report generation stopped in the supplemental-figure chunk with:
+		- `Failed to evaluate glue component {this_proj}`
+		- `object 'this_proj' not found`
+	- The failure occurred near 80% completion while knitting `04b_zonal_eval_report_generator_modularPlotting.Rmd`.
+- Root cause:
+	- The Rmd built a shared repository-local figure staging path from `this_proj`.
+	- `this_proj` was only initialized by the standalone branch of the report runner, so normal pipeline renders did not provide it.
+	- The shared staging directory could also retain stale PNGs between report types or collide with another render.
+- Fix implemented:
+	- The report runner now creates a unique local figure staging directory beneath `tmpout_dir` for every render and passes it explicitly as the `figure_stage_dir` R Markdown parameter.
+	- CV and `OOB_manual` now use one configuration-driven Rmd chunk that stages and includes only figures for the current evaluation type.
+	- The runner removes the staging directory in a `tryCatch(..., finally = ...)` block after success or failure.
+	- The runner uses the path returned by `rmarkdown::render()` when copying the completed report and checks that the copy succeeds before deleting the temporary document.
+- Verification:
+	- Parsed the report runner and all R code extracted from the Rmd successfully with R 4.6.
+	- Full data-backed CV and `OOB_manual` renders remain the operational end-to-end verification.
+
+## 2026-10-01 - `rmarkdown` Cannot Find Pandoc in New Production Environment Setup
+
+- Symptoms:
+	- R Markdown or scripts that depend on `rmarkdown` fail with:
+		- `pandoc version 2.8 or higher is required and was not found`
+		- `see the help page ?rmarkdown::pandoc_available`
+	- Failure is especially common immediately after configuring a new production environment or installing R/RStudio on a new machine.
+	- `pandoc.exe` may exist on disk, but `rmarkdown::pandoc_available("2.8")` still returns `FALSE` in non-RStudio R sessions.
+- Root cause:
+	- `rmarkdown` does not always auto-detect Pandoc in fresh Windows environments, particularly when code is run outside the RStudio IDE.
+	- In this case, RStudio bundled a valid Pandoc installation at:
+		- `C:\Program Files\RStudio\resources\app\bin\quarto\bin\tools\pandoc.exe`
+	- However, `RSTUDIO_PANDOC` was unset, so standalone R sessions could not resolve that Pandoc location.
+- Fix implemented:
+	- Set the user environment variable `RSTUDIO_PANDOC` to the RStudio Pandoc tools directory:
+		- `C:\Program Files\RStudio\resources\app\bin\quarto\bin\tools`
+	- Verified success with:
+		- `rmarkdown::pandoc_available("2.8") == TRUE`
+		- detected Pandoc version `3.8.3`
+- Follow-up:
+	- Restart VS Code, any open terminals, and any running R sessions after setting the environment variable so they inherit the updated environment.
+	- For one-off recovery inside an already-running R session, use:
+		- `Sys.setenv(RSTUDIO_PANDOC = "C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools")`
+	- Treat this as a standard environment check when provisioning a new production machine.
+
 ## 2026-09-29 - Imputation Default Tile Selection Only Ran Tile 1
 
 - Symptoms:

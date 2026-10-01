@@ -9,6 +9,7 @@ params:
   numPltsZone_XdfModel:
   percent_avlbPlts_imputed:
   rat_x_catVarsSummary_df:
+  figure_stage_dir:
 title: "TreeMap Zonal Validation: Zone `r params$zone_num` "
 subtitle: "`r params$raster_name` ; Eval Type = `r params$eval_type`"
 output:
@@ -500,70 +501,61 @@ for(v in 1:length(eval_vars_cat)){
 ```
 
 
-```{r conditionally plot CV figures, results = "asis"}
+```{r conditionally plot supplemental figures, results = "asis"}
 
-# conditionally add plots from cross-validation
+# Stage figures on a local drive before Pandoc builds the report.
+figure_config <- list(
+  CV = list(
+    source_dir = file.path(eval_dir, "03_Cross_Validation", "figs"),
+    heading = "Cross-validation (CV) evaluation of continuous variables:"
+  ),
+  OOB_manual = list(
+    source_dir = file.path(eval_dir, "02_OOB_Manual_Evaluation", "figs"),
+    heading = "Manual out-of-bag (OOB) evaluation of continuous variables:"
+  )
+)[[params$eval_type]]
 
-if(params$eval_type == "CV") {
- 
-  # list all figures in cross-validation folder
-  eval_figs_list <- list.files(glue::glue('{eval_dir}/03_Cross_Validation/figs/'), full.names = TRUE, pattern = ".png$") #TODO: make paths dynamic
-  
-  evalFig_tmpDir <- glue::glue("{this_proj}/production/04_Evaluation_zonal/tmp")
+if (!is.null(figure_config)) {
+  if (is.null(params$figure_stage_dir) || !nzchar(params$figure_stage_dir)) {
+    stop("A local figure_stage_dir parameter is required for CV and OOB_manual reports.")
+  }
 
-  if(!file.exists(evalFig_tmpDir)){dir.create(evalFig_tmpDir)}
+  eval_figs_list <- list.files(
+    figure_config$source_dir,
+    full.names = TRUE,
+    pattern = "\\.png$",
+    ignore.case = TRUE
+  )
 
-  # message(paste0("Moving figs from ", glue::glue('{eval_dir}/03_Cross_Validation/figs/'), " to ", evalFig_tmpDir))
-  for (fig in eval_figs_list){
-    file.copy(from = fig,
-              #to= glue::glue("{tmp_output_dir}/"),
-              to = evalFig_tmpDir,
-              overwrite = TRUE, recursive = FALSE,
-              copy.mode = TRUE)
+  if (length(eval_figs_list) > 0) {
+    copy_succeeded <- file.copy(
+      from = eval_figs_list,
+      to = params$figure_stage_dir,
+      overwrite = TRUE,
+      recursive = FALSE,
+      copy.mode = TRUE
+    )
+
+    if (!all(copy_succeeded)) {
+      failed_figs <- paste(basename(eval_figs_list[!copy_succeeded]), collapse = ", ")
+      stop(glue::glue("Failed to stage supplemental figure(s): {failed_figs}."))
     }
-  
-  # initialize list
-  tmp_figs_list <- list()
-  tmp_figs_list <- list.files(evalFig_tmpDir, full.names = TRUE, pattern = ".png$")
-  # print(tmp_figs_list)
 
-  cat("\n\n\\pagebreak\n")
-  cat("**Cross-validation (CV) evaluation of continuous variables:**\n\n")
-  # render graphics in markdown
-  knitr::include_graphics(tmp_figs_list, rel_path = TRUE, error =TRUE)
- 
-  
-}
+    staged_figs <- file.path(
+      params$figure_stage_dir,
+      basename(eval_figs_list[copy_succeeded])
+    )
 
-```
-```{r conditionally plot OOB figures, results = "asis"}
-if(params$eval_type == "OOB") {
-
-  # list all figures in cross-validation folder
-  eval_figs_list <- list.files(glue::glue('{eval_dir}/02_OOB_Manual_Evaluation/figs/'), full.names = TRUE, pattern = ".png$") #TODO: make paths dynamic
-
-  evalFig_tmpDir <- glue::glue("{this_proj}/production/04_Evaluation_zonal/tmp")
-
-  if(!file.exists(evalFig_tmpDir)){dir.create(evalFig_tmpDir)}
-
-  # message(paste0("Moving figs from ", glue::glue('{eval_dir}/03_Cross_Validation/figs/'), " to ", evalFig_tmpDir))
-  for (fig in eval_figs_list){
-    file.copy(from = fig,
-              #to= glue::glue("{tmp_output_dir}/"),
-              to = evalFig_tmpDir,
-              overwrite = TRUE, recursive = FALSE,
-              copy.mode = TRUE)
+    if (length(staged_figs) == 0) {
+      stop(glue::glue("Failed to stage figures from {figure_config$source_dir}."))
     }
-  # initialize list
-  tmp_figs_list <- list()
-  tmp_figs_list <- list.files(evalFig_tmpDir, full.names = TRUE, pattern = ".png$")
-  # print(tmp_figs_list) # testing
 
-  cat("\n\n\\pagebreak\n")
-  cat("**Out-of-bag (OOB) evaluation of continuous variables:**\n\n")
-  # render graphics in markdown
-  knitr::include_graphics(tmp_figs_list, rel_path = TRUE, error =TRUE)
-
+    cat("\n\n\\pagebreak\n")
+    cat(glue::glue("**{figure_config$heading}**\n\n"))
+    knitr::include_graphics(staged_figs, rel_path = FALSE, error = TRUE)
+  } else {
+    warning(glue::glue("No PNG figures found in {figure_config$source_dir}."))
+  }
 }
 
 ```
