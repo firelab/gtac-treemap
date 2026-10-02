@@ -77,12 +77,12 @@ message("loading data for OOB evaluation")
 #load model
 yai <- readr::read_rds(model_path)
 
-# X - df
+# Load the exported model X table
 #------------------------------------------#
-X_df <- read.csv(xtable_path_model)
+model_xtable <- read.csv(xtable_path_model)
 
 # apply row names - row names must be treemap id
-row.names(X_df) <- X_df$tm_id
+row.names(model_xtable) <- model_xtable$tm_id
 
 
 # Load and prep Raster Attribute Table
@@ -113,12 +113,12 @@ rat %<>%
   # remove columns
   dplyr::select(-c(Value, tm_id))
 
-# Join RAT and X_df into rat_x
+# Join RAT and the exported model X table into rat_x
 #-----------------------------------------------------------#
 
 # join RAT with X df using CN
 rat_x <- rat %>%
-  right_join(X_df, by = "CN") %>%
+  right_join(model_xtable, by = "CN") %>%
   select(c(CN, tm_id, any_of(eval_vars_cat_cont))) %>%
   # filter to plots with values from RAT - limits available plots severely when using 2016 RAT
   #filter(!is.na(BALIVE)) %>%
@@ -158,7 +158,7 @@ refs <-
            any_of(eval_vars_cat_cont))) %>%
   mutate(dataset = "ref")
   
-# join oobs with X_df - predicted
+# join oobs with the exported model X table - predicted
 preds <- left_join(oobs, rat_x,
                    by = c("pred_id" = "tm_id")) %>%
   select(c(oob_id, ref_id, pred_id,

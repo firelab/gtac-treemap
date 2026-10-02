@@ -226,14 +226,13 @@ evt_gp_metadata <- read.csv(glue::glue("{home_dir}/01_Data/02_Landfire/LF_230/Ve
   distinct()
 
 
-# Load X table
+# Load the exported model X table
 #------------------------------------------#
 
-# load X_df 
-X_df <- read.csv(xtable_path_model)
+model_xtable <- read.csv(xtable_path_model)
 
 # Plots available in zone
-numPltsZone_XdfModel <- nrow(X_df)
+numPltsZone_XdfModel <- nrow(model_xtable)
 
 # Percent of available plots imputed
 percent_avlbPlts_imputed <- round((100 * (unique_pltsZone/numPltsZone_XdfModel)), 2)
@@ -247,17 +246,17 @@ rat <- load_RAT(rat_path,
                 CN_column = "PLT_CN", 
                 ID_column = "TM_ID")
 
-# Join RAT and X_df into rat_x
+# Join RAT and the exported model X table into rat_x
 #-----------------------------------------------------------#
 
-X_df %<>% 
+model_xtable %<>%
   dplyr::rename("TM_ID" = tm_id)
 
 # join RAT with X df using CN - because TM_ID varies between versions of TreeMap
 # joining by TM_ID will cause an error if joining with an older RAT
 rat_x <- rat %>%
   select(-TM_ID) %>%
-  right_join(X_df, by = "CN") %>%
+  right_join(model_xtable, by = "CN") %>%
   select(c(CN, TM_ID, all_of(eval_vars_cat_cont))) %>%
   # filter to plots with values
   #filter(!is.na(BALIVE)) %>%

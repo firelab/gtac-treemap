@@ -22,12 +22,13 @@ if (getRversion() < required_r_version) {
 }
 
 # packages required for this project
-list_of_packages <- c("glue", "this.path", "rprojroot", "terra", "tidyverse", 
+list_of_packages <- c("glue", "this.path", "rprojroot", "digest", "terra", "tidyverse", 
                       "magrittr", "tictoc", "caret", "randomForest", "ggplot2",
                       "Metrics", "foreach", "doParallel", "yaImpute", "docstring",
                       "stringr", "stringi", "devtools", "philentropy", "skimr",
                       "data.table", "RSQLite", "sqldf", "gdalUtilities", "foreign", 
-                      "gdtools", "doSNOW", "plotly")
+                      "gdtools", "doSNOW", "plotly", "pandoc", "rmarkdown", "knitr", 
+                      "kableExtra", "ggpubr", "cowplot", "gridExtra", "ggrepel")
 
 # #check for packages and install if needed
 new_packages <- tryCatch(

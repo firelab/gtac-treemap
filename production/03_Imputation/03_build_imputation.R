@@ -4,12 +4,23 @@
 # Updated script written by Lila Leatherman (Lila.Leatherman@usda.gov)
 # With contributions from Abhinav Shrestha (abhinav.shrestha@usda.gov) and Scott Zimmer (scott.zimmer@usda.gov)
 
-# Last updated: 8/18/26
+# Last updated: 10/2/26
 
 # This script accomplishes the following tasks: 
 # - BUILD and save x and y tables
 # - Build and save model for a zone
 # - Execute and save model validation
+
+# Defense in depth: reused models are read-only, while X/Y tables belong to
+# the active project and are written only when that project's pair is absent.
+model_artifact_mode <- tm_validate_model_artifact_policy(
+  reuse_model = model_exists_for_reuse,
+  model_path = model_path,
+  x_table_path_model = xtable_path_model,
+  y_table_path_model = ytable_path_model,
+  active_project_dir = project_dir,
+  allow_model_artifact_overwrite = allow_model_artifact_overwrite
+)
 
 message("Loading data for imputation")
 
@@ -17,9 +28,10 @@ message("Loading data for imputation")
 # Prepare input data
 ####################################################################
 
-# Load X table
+# Load the source reference X table. This input is distinct from both the
+# model predictor data frame (X_df) and the exported model X table.
 # ----------------------------------------------------------#
-xtable <- read.csv(xtable_path) %>%
+xtable <- read.csv(xtable_path_source) %>%
   # Get distinct rows 
   distinct()
 
@@ -144,17 +156,15 @@ skim_out <- plot_df %>%
 
 write.csv(skim_out, glue::glue("{raw_outputs_dir}/model_eval/{cur_zone_zero}_xtable_summary.csv"), row.names = FALSE)
 
-# Create X table - orig (aka training table)
+# Derive the model predictor data frame from the prepared source X table
 # ---------------------------------------------------------#
 
-#Create X Table
+# Create model predictors, aka X table, from the prepared source X table. This is the data frame used to build the model.
 X_df <- plot_df %>% dplyr::select(all_of(xvars))
 row.names(X_df) <- plot_df$tm_id
 
 
-# Create Y table (aka response variables)
-#-----------------------------------------------------------#
-
+# Create Y table, aka response variables
 Y_df <- plot_df %>% dplyr::select(all_of(yvars))
 row.names(Y_df) <- plot_df$tm_id
 
@@ -164,22 +174,43 @@ row.names(Y_df) <- plot_df$tm_id
 
 # Build the random forests model (X=all predictors, Y= evc, evh, evt_gp_remap,disturb_code_bin)
 # -----------------------------------------------------------------------#
-message("Building imputation model")
+if (!isTRUE(model_exists_for_reuse)) {
+  message("Building imputation model")
 
-# Conditionally set seed for reproducibility of model build step
-if (model_set_seed) {
-  set.seed(model_seed_value)
+  # Conditionally set seed for reproducibility of model build step
+  model_rng_state_before_seed <- tm_rng_state()
+  if (model_set_seed) {
+    set.seed(model_seed_value)
+  }
+  model_rng_state_before_fit <- tm_rng_state()
+
+  yai <- yaImpute::yai(X_df, Y_df,
+                       method = "randomForest",
+                       ntree = 300,
+                       mtry = 5)
+  model_rng_state_after_fit <- tm_rng_state()
+
+  # Recheck immediately before writing to protect against artifacts appearing
+  # after the initial preflight.
+  tm_validate_model_artifact_policy(
+    reuse_model = FALSE,
+    model_path = model_path,
+    x_table_path_model = xtable_path_model,
+    y_table_path_model = ytable_path_model,
+    active_project_dir = project_dir,
+    allow_model_artifact_overwrite = allow_model_artifact_overwrite
+  )
+
+  # Export model
+  write_rds(yai, model_path)
+} else {
+  message(glue::glue(
+    "Reusing read-only model from {model_path}; model file will not be written."
+  ))
 }
 
-yai <- yaImpute::yai(X_df, Y_df,
-                     method = "randomForest",
-                     ntree = 300,
-                     mtry = 5)
-
-# Export model
-write_rds(yai, model_path)
-
-# Export X and Y tables
+# Export model X and Y tables. These are outputs; they are not the source
+# used above to construct X_df.
 # ------------------------------------------------------#
 
 # Add fields to include in exported table: 
@@ -189,6 +220,23 @@ write_rds(yai, model_path)
 # evt_gp (original, non-remapped evt gp)
 # include CN in export so tables can be joined back
 # also include original disturbance code and non-remapped evt_gp
+
+if (isTRUE(model_exists_for_reuse)) {
+  table_write_mode <- tm_validate_model_artifact_policy(
+    reuse_model = TRUE,
+    model_path = model_path,
+    x_table_path_model = xtable_path_model,
+    y_table_path_model = ytable_path_model,
+    active_project_dir = project_dir,
+    allow_model_artifact_overwrite = FALSE
+  )
+  if (!identical(table_write_mode, "reuse_prepare_tables")) {
+    stop(
+      "Project-local X/Y tables appeared after preflight; refusing to overwrite them.",
+      call. = FALSE
+    )
+  }
+}
 
 X_df %>%
   mutate(CN = plot_df$plt_cn,
@@ -206,6 +254,85 @@ Y_df %>%
          evt_gp = plot_df$evt_gp) %>%
   write.csv(., ytable_path_model)
 
+if (isTRUE(model_exists_for_reuse)) {
+  reused_model_table_provenance <- list(
+    schema_version = "1.0.0",
+    artifact_type = "TreeMap project-local X/Y tables for reused model",
+    created_at_utc = format(Sys.time(), tz = "UTC", usetz = TRUE),
+    zone = cur_zone_zero,
+    output_name = output_name,
+    reused_model = tm_file_hashes(c(model = model_path)),
+    project_tables = tm_file_hashes(c(
+      x_table = xtable_path_model,
+      y_table = ytable_path_model
+    )),
+    ordered_cn_tm_id_crosswalk = data.frame(
+      CN = as.character(plot_df$plt_cn),
+      tm_id = as.character(plot_df$tm_id),
+      stringsAsFactors = FALSE
+    ),
+    git = tm_git_provenance(),
+    runtime = tm_runtime_provenance(c("dplyr", "readr"))
+  )
+  tm_write_provenance(
+    reused_model_table_provenance,
+    file.path(
+      dirname(xtable_path_model),
+      glue::glue("{output_name}_XY_tables_provenance.RDS")
+    )
+  )
+}
+
+# Preserve the exact model inputs, row identity, code, seed, and runtime used.
+if (!isTRUE(model_exists_for_reuse)) {
+  model_provenance_path <- sub(
+    "\\.RDS$",
+    "_provenance.RDS",
+    model_path,
+    ignore.case = TRUE
+  )
+
+  model_provenance <- list(
+    schema_version = "1.0.0",
+    artifact_type = "TreeMap imputation model",
+    created_at_utc = format(Sys.time(), tz = "UTC", usetz = TRUE),
+    zone = cur_zone_zero,
+    output_name = output_name,
+    model_path = normalizePath(model_path, winslash = "/", mustWork = FALSE),
+    git = tm_git_provenance(),
+    files = tm_file_hashes(c(
+      source_x_table = xtable_path_source,
+      coordinates = coords_path,
+      evt_group_remap = evt_gp_remap_table_path,
+      exported_x_table = xtable_path_model,
+      exported_y_table = ytable_path_model,
+      model = model_path
+    )),
+    ordered_cn_tm_id_crosswalk = data.frame(
+      CN = as.character(plot_df$plt_cn),
+      tm_id = as.character(plot_df$tm_id),
+      stringsAsFactors = FALSE
+    ),
+    model_specification = list(
+      xvars = xvars,
+      yvars = yvars,
+      method = "randomForest",
+      ntree = 300L,
+      mtry = 5L
+    ),
+    random_state = list(
+      seed_enabled = isTRUE(model_set_seed),
+      seed = if (isTRUE(model_set_seed)) model_seed_value else NA_integer_,
+      before_seed = model_rng_state_before_seed,
+      before_fit = model_rng_state_before_fit,
+      after_fit = model_rng_state_after_fit
+    ),
+    runtime = tm_runtime_provenance(c("yaImpute", "randomForest", "dplyr", "readr"))
+  )
+
+  tm_write_provenance(model_provenance, model_provenance_path)
+}
+
 #########################################################################
 # Compute model accuracy
 ###########################################################################
@@ -213,7 +340,8 @@ Y_df %>%
 # Report model accuracy for Response variables (evc, evh, evt_gp_remap,disturb_code_bin)
 # ------------------------------------------------------------------------#
 
-message("Computing model accuracy")
+if (!isTRUE(model_exists_for_reuse)) {
+  message("Computing model accuracy")
 
 #RF summary
 RF_sum <- yaiRFsummary(yai)
@@ -290,13 +418,22 @@ p <- varImp %>%
 # export to file
 ggsave(glue::glue("{raw_outputs_dir}/model_eval/{output_name}_varImp.png"),
        width = 7, height = 5)
+}
 
 
 # Clean up
 #-----------------------------------------------------------------#
 
 # remove objects 
-rm(coords, xtable, plot_df, X_df, Y_df, RF_sum, var, rf_in, p_r, p, cm, cms_list , varImp )
+cleanup_objects <- intersect(
+  c(
+    "coords", "xtable", "plot_df", "X_df", "Y_df", "RF_sum", "var",
+    "rf_in", "p_r", "p", "cm", "cms_list", "varImp"
+  ),
+  ls()
+)
+rm(list = cleanup_objects)
+rm(cleanup_objects)
 
 # clear unused memory
 gc()

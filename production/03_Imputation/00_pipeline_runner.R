@@ -11,17 +11,17 @@ run_timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
 # Runner stage controls (preferred location)
 # ------------------------------------------
 # These toggles standardize orchestration control in the pipeline runner.
-run_stage_setup_project_env <- TRUE
-run_stage_setup_zonal_env <- TRUE
+run_stage_setup_project_env <- TRUE # must be enabled
+run_stage_setup_zonal_env <- TRUE # must be enabled
 run_stage_model_build <- TRUE
-run_stage_imputation <- TRUE
-run_stage_assemble_imputation <- TRUE
+run_stage_imputation <- FALSE
+run_stage_assemble_imputation <- FALSE
 run_stage_evaluation <- TRUE
 run_stage_report_generation <- TRUE
 run_stage_assemble_attribute <- FALSE
 
 # Optional evaluation sub-stage toggles.
-run_eval_target_layer_comparison <- TRUE
+run_eval_target_layer_comparison <- FALSE
 run_eval_cv <- TRUE
 run_eval_oob_manual <- FALSE
 
@@ -276,11 +276,19 @@ for (zone_input in zones_list){
     }
   })
 
+    # Pre-refactor zonal environments stored the source reference table as
+    # xtable_path. Restore the explicit name expected by current scripts.
+    tm_restore_legacy_xtable_path_source(.GlobalEnv)
+
     required_zone_objects <- c(
       "output_name",
       "model_path",
       "model_exists_for_reuse",
+      "allow_model_artifact_overwrite",
+      "xtable_path_source",
       "xtable_path_model",
+      "ytable_path_model",
+      "project_dir",
       "target_dir",
       "raw_outputs_dir",
       "assembled_dir",
@@ -298,22 +306,50 @@ for (zone_input in zones_list){
       stop(glue::glue("Zonal output_name mismatch for zone {zone_input}. Expected {expected_output_name}, found {output_name}. Set override_zonal_params <- TRUE to rebuild."))
     }
 
-  reuse_existing_model <- isTRUE(model_exists_for_reuse) && file.exists(model_path)
-  build_model_enabled <- isTRUE(run_stage_model_build) && !reuse_existing_model
+  model_artifact_mode <- tm_validate_model_artifact_policy(
+    reuse_model = model_exists_for_reuse,
+    model_path = model_path,
+    x_table_path_model = xtable_path_model,
+    y_table_path_model = ytable_path_model,
+    active_project_dir = project_dir,
+    allow_model_artifact_overwrite = allow_model_artifact_overwrite
+  )
+  reuse_existing_model <- model_artifact_mode %in% c(
+    "reuse_existing_tables",
+    "reuse_prepare_tables"
+  )
+  if (identical(model_artifact_mode, "reuse_prepare_tables") &&
+      !isTRUE(run_stage_model_build)) {
+    stop(glue::glue(
+      "The reused model exists, but project-local X/Y tables are missing for zone {zone_input}. Set run_stage_model_build <- TRUE to prepare the tables without rebuilding or modifying the reused model."
+    ))
+  }
+  prepare_model_artifacts_enabled <- isTRUE(run_stage_model_build) &&
+    model_artifact_mode %in% c("build", "reuse_prepare_tables")
   build_model_skip_reason <- if (!isTRUE(run_stage_model_build)) {
     "run_stage_model_build is FALSE."
+  } else if (identical(model_artifact_mode, "reuse_existing_tables")) {
+    glue::glue(
+      "Reusing model from {model_path} and preserving existing project-local X/Y tables; skipping model preparation stage."
+    )
   } else {
-    glue::glue("Reusing existing model from {model_path}; skipping model build stage.")
+    "Model preparation not required."
   }
 
   run_timed_step(
     zone_input,
-    "Build imputation model",
-    build_model_enabled,
+    "Prepare model X/Y tables and model",
+    prepare_model_artifacts_enabled,
     build_model_skip_reason,
     {
-      # SOURCE script 01 to build the imputation model for each zone
-      message(paste0("Building imputation model for zone: ", zone_input))
+      if (reuse_existing_model) {
+        message(paste0(
+          "Preparing project-local X/Y tables for reused model in zone: ",
+          zone_input
+        ))
+      } else {
+        message(paste0("Building imputation model for zone: ", zone_input))
+      }
       source(buildImputation_script)
     }
   )
@@ -453,6 +489,7 @@ for (zone_input in zones_list){
                           "eval_type_list",
                           "runner_script_paths",
                           "restore_runner_script_paths",
+                          "tm_restore_legacy_xtable_path_source",
                           "config_script",
                           "projectInput_script",
                           "zoneInput_script",
@@ -467,6 +504,7 @@ for (zone_input in zones_list){
                           "project_name",
                           "override_zonal_params",
                           "ptm_start",
+                          "pipeline_error",
                           "run_stage_setup_project_env",
                           "run_stage_setup_zonal_env",
                           "run_stage_model_build",
