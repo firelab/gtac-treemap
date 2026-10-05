@@ -22,8 +22,15 @@ run_stage_assemble_attribute <- FALSE
 
 # Optional evaluation sub-stage toggles.
 run_eval_target_layer_comparison <- FALSE
-run_eval_cv <- TRUE
+run_eval_cv <- FALSE
 run_eval_oob_manual <- FALSE
+
+# Optional report sub-stage toggles. Reports use existing evaluation artifacts
+# and do not rerun the corresponding evaluation.
+run_report_cv <- TRUE
+run_report_target_layer_comparison <- TRUE
+run_report_oob_manual <- FALSE
+run_report_model_eval <- TRUE
 
 #=======================================================================
 
@@ -180,13 +187,29 @@ if (!requireNamespace("glue", quietly = TRUE)) {
 # Load pipeline configuration after minimal bootstrap dependencies are available
 source(config_script)
 
-# Apply optional evaluation sub-stage filtering.
+# Apply optional evaluation and report sub-stage filtering.
+configured_eval_type_list <- eval_type_list
+
 allowed_eval_type_flags <- c(
   TargetLayerComparison = isTRUE(run_eval_target_layer_comparison),
   OOB_manual = isTRUE(run_eval_oob_manual),
   CV = isTRUE(run_eval_cv)
 )
-eval_type_list <- intersect(eval_type_list, names(allowed_eval_type_flags)[allowed_eval_type_flags])
+evaluation_type_list <- intersect(
+  configured_eval_type_list,
+  names(allowed_eval_type_flags)[allowed_eval_type_flags]
+)
+
+allowed_report_type_flags <- c(
+  TargetLayerComparison = isTRUE(run_report_target_layer_comparison),
+  OOB_manual = isTRUE(run_report_oob_manual),
+  CV = isTRUE(run_report_cv),
+  model_eval = isTRUE(run_report_model_eval)
+)
+report_type_list <- intersect(
+  configured_eval_type_list,
+  names(allowed_report_type_flags)[allowed_report_type_flags]
+)
 
 message("Effective runner stage controls:")
 message(glue::glue("  setup_project_env: {run_stage_setup_project_env}"))
@@ -197,7 +220,8 @@ message(glue::glue("  assemble_imputation: {run_stage_assemble_imputation}"))
 message(glue::glue("  evaluation: {run_stage_evaluation}"))
 message(glue::glue("  report_generation: {run_stage_report_generation}"))
 message(glue::glue("  assemble_attribute: {run_stage_assemble_attribute}"))
-message(glue::glue("  eval_type_list after runner filters: {paste(eval_type_list, collapse = ', ')}"))
+message(glue::glue("  evaluation types after runner filters: {paste(evaluation_type_list, collapse = ', ')}"))
+message(glue::glue("  report types after runner filters: {paste(report_type_list, collapse = ', ')}"))
 
 ##############################################################################
 # Do the work
@@ -392,7 +416,7 @@ for (zone_input in zones_list){
   run_timed_step(
     zone_input,
     "Evaluation - TargetLayerComparison",
-    isTRUE(run_stage_evaluation) && "TargetLayerComparison" %in% eval_type_list,
+    isTRUE(run_stage_evaluation) && "TargetLayerComparison" %in% evaluation_type_list,
     "run_stage_evaluation is FALSE or TargetLayerComparison not enabled.",
     {
       message("Performing target layer comparison")
@@ -403,7 +427,7 @@ for (zone_input in zones_list){
   run_timed_step(
     zone_input,
     "Evaluation - OOB_manual",
-    isTRUE(run_stage_evaluation) && "OOB_manual" %in% eval_type_list,
+    isTRUE(run_stage_evaluation) && "OOB_manual" %in% evaluation_type_list,
     "run_stage_evaluation is FALSE or OOB_manual not enabled.",
     {
       message("Performing manual OOB evaluation")
@@ -414,7 +438,7 @@ for (zone_input in zones_list){
   run_timed_step(
     zone_input,
     "Evaluation - CV",
-    isTRUE(run_stage_evaluation) && "CV" %in% eval_type_list,
+    isTRUE(run_stage_evaluation) && "CV" %in% evaluation_type_list,
     "run_stage_evaluation is FALSE or CV not enabled.",
     {
       message("Performing cross-validation")
@@ -429,13 +453,13 @@ for (zone_input in zones_list){
     "run_stage_report_generation is FALSE.",
     {
       message("Generating evaluation reports...")
-      if (length(eval_type_list) == 0) {
-        message("No evaluation types enabled after runner filters. Skipping report generation loop.")
+      if (length(report_type_list) == 0) {
+        message("No report types enabled after runner filters. Skipping report generation loop.")
       }
 
       # For each evaluation type specified
-      for (i in seq_along(eval_type_list)) {
-        eval_type_in <- eval_type_list[i]
+      for (i in seq_along(report_type_list)) {
+        eval_type_in <- report_type_list[i]
 
         message(glue::glue("Generating evaluation report for {eval_type_in}"))
         source(reportGenerator_script)
@@ -487,6 +511,11 @@ for (zone_input in zones_list){
   rm(list=setdiff(ls(), c("year_input",
                           "zones_list",
                           "eval_type_list",
+                          "configured_eval_type_list",
+                          "allowed_eval_type_flags",
+                          "evaluation_type_list",
+                          "allowed_report_type_flags",
+                          "report_type_list",
                           "runner_script_paths",
                           "restore_runner_script_paths",
                           "tm_restore_legacy_xtable_path_source",
@@ -516,6 +545,10 @@ for (zone_input in zones_list){
                           "run_eval_target_layer_comparison",
                           "run_eval_oob_manual",
                           "run_eval_cv",
+                          "run_report_cv",
+                          "run_report_target_layer_comparison",
+                          "run_report_oob_manual",
+                          "run_report_model_eval",
                           "export_eval_report_stats",
                           "run_timestamp",
                           "timing_log",

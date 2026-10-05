@@ -2,6 +2,23 @@
 
 This document tracks known bugs, gotchas, tricky edge cases, and their corresponding fixes across the GTAC Treemap repository to retain knowledge across sessions.
 
+## 2026-10-05 - CV Reports Could Not Run Without Rerunning Cross-Validation
+
+- Symptoms:
+	- Setting `run_eval_cv <- FALSE` removed `CV` from the shared evaluation-type list.
+	- The report-generation loop used that same filtered list, so it could not render a report from an existing CV confusion-matrix artifact.
+- Root cause:
+	- Evaluation execution and report selection were coupled through one destructively filtered `eval_type_list`.
+	- The report script's hard-coded standalone setting could also replace pipeline state when sourced by the runner.
+- Fix implemented:
+	- Added `run_report_cv` as an independent runner setting.
+	- Preserved the configured evaluation allowlist and derived separate `evaluation_type_list` and `report_type_list` objects.
+	- CV report generation now reads existing CV artifacts without sourcing or rerunning the cross-validation script when `run_eval_cv <- FALSE` and `run_report_cv <- TRUE`.
+	- Report execution now selects pipeline mode automatically when the runner supplies `eval_type_in`.
+- Verification:
+	- Parse the modified runner, configuration, and report scripts with the production R installation.
+	- For a data-backed report-only run, confirm the existing `_CMs_CV.RDS` and `_CV_design.RDS` hashes and timestamps do not change while the CV report is regenerated.
+
 ## 2026-10-02 - Reused Model Runs Could Overwrite the Source Project's X/Y Tables
 
 - Symptoms:

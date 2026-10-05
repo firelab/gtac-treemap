@@ -207,7 +207,7 @@ for(v in 1:length(eval_vars_cat)){
   acc <- cm_classes %>%
     dplyr::filter(metric == "Balanced Accuracy")
   
-  n_acc <- X_df %>%
+  n_acc <- model_xtable %>%
     dplyr::select(TM_ID, CN, !!var_in) %>%
     dplyr::rename("class" = !!var_in) %>%
     dplyr::mutate(class = factor(class)) %>%

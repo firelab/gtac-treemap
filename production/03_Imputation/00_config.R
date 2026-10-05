@@ -80,5 +80,14 @@ saved_env_exclusions <- c(
     "reportGenerator_script",
     "assembleAttribute_script",
     "runner_script_paths",
-    "restore_runner_script_paths"
+    "restore_runner_script_paths",
+    "configured_eval_type_list",
+    "allowed_eval_type_flags",
+    "evaluation_type_list",
+    "allowed_report_type_flags",
+    "report_type_list",
+    "run_report_cv",
+    "run_report_target_layer_comparison",
+    "run_report_oob_manual",
+    "run_report_model_eval"
 )
