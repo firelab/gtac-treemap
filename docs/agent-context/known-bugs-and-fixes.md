@@ -2,6 +2,23 @@
 
 This document tracks known bugs, gotchas, tricky edge cases, and their corresponding fixes across the GTAC Treemap repository to retain knowledge across sessions.
 
+## 2026-10-05 - Pipeline Had No Setup-Aware Dry-Run Validation
+
+- Symptoms:
+	- Operators could not validate a selected run plan, required packages, script syntax, saved parameters, and stage inputs without starting model or raster computation.
+	- Saved project/zonal environments could contain stale runner toggles and replace the controls selected at the top of the runner when loaded into the global environment.
+- Root cause:
+	- The runner had no separate preflight path and serialized broad global environments that included runner-owned state.
+- Fix implemented:
+	- Added `dry_run` to `production/03_Imputation/00_pipeline_runner.R`.
+	- Dry runs execute the lightweight project and zonal environment setup stages, then validate scripts, packages, parameters, input schemas, and planned producer/consumer dependencies.
+	- Dry runs do not execute model preparation, imputation, raster assembly, evaluation, report rendering, or attribute assembly, and do not write a timing report.
+	- Runner-owned stage/report controls are restored after environment loads and excluded from newly saved environments so stale serialized controls cannot alter the current plan.
+	- Added explicit preflight failures for known incompatible plans, including a CSV RAT with `OOB_manual` and the currently inverted standalone condition in attribute assembly.
+- Verification:
+	- All modified R files parse with R 4.6.0 and report no editor diagnostics.
+	- A data-backed zone 66 dry run rebuilt the project/zonal parameter environments and passed preflight without executing computational stages.
+
 ## 2026-10-05 - CV Reports Could Not Run Without Rerunning Cross-Validation
 
 - Symptoms:

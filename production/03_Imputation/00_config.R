@@ -67,6 +67,9 @@ aoi_name <- NA
 #-----------------------------------------#
 # Exclude runner-only script path/runtime objects from saved project and zonal env files.
 saved_env_exclusions <- c(
+    "dry_run",
+    "dry_run_project_env_path",
+    "preflight_script",
     "config_script",
     "projectInput_script",
     "zoneInput_script",
@@ -81,6 +84,20 @@ saved_env_exclusions <- c(
     "assembleAttribute_script",
     "runner_script_paths",
     "restore_runner_script_paths",
+    "runner_runtime_names",
+    "runner_runtime_state",
+    "restore_runner_runtime_state",
+    "run_stage_setup_project_env",
+    "run_stage_setup_zonal_env",
+    "run_stage_model_build",
+    "run_stage_imputation",
+    "run_stage_assemble_imputation",
+    "run_stage_evaluation",
+    "run_stage_report_generation",
+    "run_stage_assemble_attribute",
+    "run_eval_target_layer_comparison",
+    "run_eval_oob_manual",
+    "run_eval_cv",
     "configured_eval_type_list",
     "allowed_eval_type_flags",
     "evaluation_type_list",
@@ -89,5 +106,12 @@ saved_env_exclusions <- c(
     "run_report_cv",
     "run_report_target_layer_comparison",
     "run_report_oob_manual",
-    "run_report_model_eval"
+    "run_report_model_eval",
+    "run_timestamp",
+    "timing_log",
+    "timing_output_dir",
+    "timing_report_path",
+    "append_timing_row",
+    "run_timed_step",
+    "write_timing_report"
 )
