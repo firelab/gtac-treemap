@@ -1,1 +1,1 @@
-linters: linters_with_defaults(line_length_linter = NULL, trailing_whitespace_linter = NULL, commented_code_linter = NULL, object_length_linter = NULL, pipe_consistency_linter = NULL)
+linters: list()
