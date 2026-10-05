@@ -12,11 +12,13 @@
 
 # IF RUNNING STANDALONE: 
 #------------------------------------------#
-standalone <- "N"
-cur_zone_zero_standalone <- "z01"
-year_standalone <- 2020
-project_standalone <- glue::glue("{year_standalone}_Production_newXtable")
-eval_type_standalone <- "TargetLayerComparison"
+# The pipeline defines eval_type_in before sourcing this script. Prefer
+# pipeline mode in that case, while keeping direct script runs standalone.
+standalone <- if (exists("eval_type_in", inherits = FALSE)) "N" else "Y"
+cur_zone_zero_standalone <- "z66"
+year_standalone <- 2023
+project_standalone <- glue::glue("{year_standalone}_Production_rerun_w2022model_newConfig_TEST")
+eval_type_standalone <- "CV"
 
 
 
@@ -37,7 +39,7 @@ eval_vars_cat_cont <- c(eval_vars_cat, attributevars)
 # Eval report for OOB or derived vars
 # Options: "model_eval", "TargetLayerComparison", "OOB_manual", "CV"
 
-eval_type <- eval_type_in
+eval_type <- if (standalone == "Y") eval_type_standalone else eval_type_in
 #eval_type <- "TargetLayerComparison"
 #eval_type <- "OOB" 
 #eval_type <- "CV"
@@ -252,7 +254,7 @@ rat <- load_RAT(rat_path,
 model_xtable %<>%
   dplyr::rename("TM_ID" = tm_id)
 
-# join RAT with X df using CN - because TM_ID varies between versions of TreeMap
+# join RAT with model_xtable using CN - because TM_ID varies between versions of TreeMap
 # joining by TM_ID will cause an error if joining with an older RAT
 rat_x <- rat %>%
   select(-TM_ID) %>%
