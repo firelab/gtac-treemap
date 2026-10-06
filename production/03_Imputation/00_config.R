@@ -3,8 +3,9 @@
 
 # 1. RUN SPECIFICATIONS
 #-----------------------------------------#
-year_input <- 2023
-zones_list <- c(34)
+year_input <- 2024
+zones_list <- "all" # set to "all" or a vector of zone numbers (e.g., c(1, 2, 3)) to run. If "all", will run all zones in the project.
+#zones_list <- c(1)
 eval_type_list <- c("TargetLayerComparison", "CV")
 
 exportEvalReportStats <- TRUE
@@ -12,17 +13,17 @@ override_zonal_params <- FALSE
 
 # 2. PROJECT INPUTS
 #-----------------------------------------#
-#project_name <- glue::glue("{year_input}_Production")
-project_name <- glue::glue("{year_input}_Production_rerun_w2022model_z34_TEST")
+project_name <- glue::glue("{year_input}_Production")
+#project_name <- glue::glue("{year_input}_Production_rerun_w2022model_newConfig_TEST")
 output_name <- project_name
 target_data_version <- glue::glue("v{year_input}")
-ref_data_version <- "v2022"
+ref_data_version <- "v2024"
 
 # 3. MODEL SPECIFICATIONS
 #-----------------------------------------#
-model_year <- 2022
-model_version <- "2022_Production_newXtable"
-model_version_name <- "2022_Production"
+model_year <- 2024
+model_version <- "2024_Production_newXtable"
+model_version_name <- "2024_Production"
 model_path <- NA # If NA, will use the default model path based on model_year and model_version_name. If a path is provided, will use that path instead of the default path.
 model_set_seed <- TRUE # TRUE or FALSE; if TRUE, will set a seed for reproducibility of the model build step. If FALSE, will not set a seed and will produce a different model each time the model build step is run.
 model_seed_value <- 2024 # Model seed value if model_set_seed is TRUE. If model_set_seed is FALSE, this value will be ignored.
@@ -30,7 +31,7 @@ model_seed_value <- 2024 # Model seed value if model_set_seed is TRUE. If model_
 # 4. GEOSPATIAL & VARIABLES
 #-----------------------------------------#
 dist_layer_type <- "LF"
-default_crs_name <- "lf230_crs"
+default_crs_name <- "lf2024_crs"
 
 # Variables used for referencing / modeling
 xvars <- c("slope", "elevation", "easting", "northing",

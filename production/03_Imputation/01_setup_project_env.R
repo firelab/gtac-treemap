@@ -107,6 +107,9 @@ lf220_crs <- terra::crs(glue::glue("{home_dir}/01_Data/02_Landfire/LF_220/CRS/LF
 # lf230
 lf230_crs <- terra::crs(glue::glue("{home_dir}/01_Data/02_Landfire/LF_230/CRS/LF_230_crs.prj"))
 
+# lf2024_crs
+lf2024_crs <- terra::crs(glue::glue("{home_dir}/01_Data/02_Landfire/LF_2024/CRS/LF_2024_crs.prj"))
+
 #alaska
 ak_crs <- terra::crs(glue::glue("{home_dir}/01_Data/02_Landfire/LF_zones/Landfire_zones/alaska_mapzones.prj"))
 

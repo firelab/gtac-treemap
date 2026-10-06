@@ -5,8 +5,7 @@ gc()
 # User inputs
 # =======================================================
 
-# Run-level timing stamp used in output report filenames.
-run_timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
+dry_run <- TRUE # Set to TRUE to test the runner without executing the imputation and evaluation stages.
 
 # Runner stage controls (preferred location)
 # ------------------------------------------
@@ -47,6 +46,9 @@ reportGenerator_script <- "production/04_Evaluation_zonal/04a_run_zonal_report_m
 
 # Attribute layer assembly script
 assembleAttribute_script <- "production/04_Evaluation_zonal/05_assemble_attribute_layers.R"
+
+# Run-level timing stamp used in output report filenames.
+run_timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
 
 runner_script_paths <- list(
   config_script = config_script,
