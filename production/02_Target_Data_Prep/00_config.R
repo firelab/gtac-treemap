@@ -21,7 +21,7 @@ study_area <- "CONUS"
 
 # define zones to run; options are "all" or a vector of zone numbers, e.g., c(1,2,3)
 zones_to_run <- "all"
-#zones_to_run <- c(1)
+#zones_to_run <- c(seq(12, 66, 1), 98, 99)
 
 # project name; if NULL defaults to glue::glue('{year_input}_Production')
 project_name <- NULL
@@ -104,7 +104,7 @@ target_vars_for_eval <- c(clim_vars,
 
 # x table path, relative to home_dir
 # used for target layer evaluation and comparison
-xtable_path_base <- glue::glue("/03_Outputs/06_Reference_Data/v2024/02_X_table_CONUS/x_table_complete_CONUS_2024.csv")
+xtable_path_base <- glue::glue("/03_Outputs/06_Reference_Data/v2024/02_X_table_CONUS/X_Table2024.csv")
 
 
 # Global terra opts

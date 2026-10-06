@@ -64,7 +64,7 @@ if(study_area == "CONUS") {
 # -----------------------------------------#
 
 output_name <- glue::glue("{cur_zone_zero}_{output_name}")  
-xtable_path = glue::glue("{xtable_dir}/x_table_{zone_num}.csv")
+xtable_path_source = glue::glue("{xtable_dir}/x_table_{zone_num}.csv")
 target_dir = glue::glue("{target_dir}/{cur_zone_zero}")
 raw_outputs_dir = glue::glue("{raw_outputs_dir}/{cur_zone_zero}/")
 params_dir <- glue::glue("{raw_outputs_dir}/params/")
@@ -79,7 +79,8 @@ if (!grepl("^[0-9]{4}$", model_year)) {
 }
 
 model_project_dir <- glue::glue("{home_dir}03_Outputs/07_Projects/{model_year}/{model_version}")
-model_dir <- glue::glue("{model_project_dir}/01_Raw_model_outputs/{cur_zone_zero}/model")
+model_source_dir <- glue::glue("{model_project_dir}/01_Raw_model_outputs/{cur_zone_zero}/model")
+model_output_dir <- glue::glue("{project_dir}/01_Raw_model_outputs/{cur_zone_zero}/model")
 evt_gp_remap_table_path = glue::glue("{evt_gp_remap_table_dir}/{cur_zone_zero}/evt_gp_remap_table.csv")
 params_dir = glue::glue("{raw_outputs_dir}/params/")
 
@@ -90,12 +91,20 @@ params_dir = glue::glue("{raw_outputs_dir}/params/")
 # build default model path
 if(is.na(model_path)) {
   model_name <- glue::glue("{cur_zone_zero}_{model_version_name}_yai_treelist_bin")
+  model_dir <- if (isTRUE(model_exists_for_reuse)) {
+    model_source_dir
+  } else {
+    model_output_dir
+  }
   model_path <- glue::glue("{model_dir}/{model_name}.RDS")
 }
   
-# path to save and load x and y tables used in model
-xtable_path_model <- glue::glue("{model_project_dir}/01_Raw_model_outputs/{cur_zone_zero}/xytables/{cur_zone_zero}_{model_version_name}_Xdf_bin.csv")
-ytable_path_model <- glue::glue("{model_project_dir}/01_Raw_model_outputs/{cur_zone_zero}/xytables/{cur_zone_zero}_{model_version_name}_Ydf_bin.csv")
+# X/Y tables describe this project's reference-table state, even when the
+# fitted model is loaded from an older project. Never write them beside a
+# reused source model.
+project_xytable_dir <- glue::glue("{project_dir}/01_Raw_model_outputs/{cur_zone_zero}/xytables")
+xtable_path_model <- glue::glue("{project_xytable_dir}/{output_name}_Xdf_bin.csv")
+ytable_path_model <- glue::glue("{project_xytable_dir}/{output_name}_Ydf_bin.csv")
 
 # Create all directories
 # ----------------------------------#
@@ -192,7 +201,7 @@ params_out <- data.frame(
   ref_data_version,
   model_version,
   model_path,
-  xtable_path,
+  xtable_path_source,
   target_dir,
   zone_output_crs
   ) %>%

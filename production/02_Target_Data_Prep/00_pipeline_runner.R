@@ -3,19 +3,19 @@
 
 
 # Stage toggles
-run_stage_01_crop_and_mask_to_zone <- TRUE
-run_stage_02_prep_disturbance <- TRUE
-run_stage_03_crop_mask_resample_daymet <- TRUE
+run_stage_01_crop_and_mask_to_zone <- FALSE
+run_stage_02_prep_disturbance <- FALSE
+run_stage_03_crop_mask_resample_daymet <- FALSE
 
 # Eval toggles
-run_eval_04_check_lineage_metadata <- TRUE
-run_eval_05_count_px <- TRUE
+run_eval_04_check_lineage_metadata <- FALSE
+run_eval_05_count_px <- FALSE
 run_eval_06_sample_target_layers <- TRUE
 run_eval_07_plot_xtable_density <- TRUE
-run_eval_diagnose_disturbance_parity <- 
+run_eval_diagnose_disturbance_parity <- FALSE
 
 # Final assembly toggle
-run_stage_08_make_national_tifs_vrts <- FALSE
+run_stage_08_make_national_tifs_vrts <-TRUE
 
 script_path = c(
     "production/02_Target_Data_Prep/01_crop_and_mask_LF_data_by_zone.R",

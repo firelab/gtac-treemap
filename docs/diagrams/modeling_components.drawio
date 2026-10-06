@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+
+    <!-- TITLE -->
+    <mxCell id="title" value="Modeling Components" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=24;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="20" y="10" width="420" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- TITLE SEPARATOR LINE -->
+    <mxCell id="titleLine" value="" style="endArrow=none;html=1;strokeColor=#000000;strokeWidth=1;" edge="1" parent="1">
+      <mxGeometry relative="1" as="geometry">
+        <mxPoint x="20" y="52" as="sourcePoint" />
+        <mxPoint x="1560" y="52" as="targetPoint" />
+      </mxGeometry>
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- INPUTS TO TREEMAP CONTAINER                            -->
+    <!-- ====================================================== -->
+    <mxCell id="treemap_container" value="Inputs to TreeMap" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=2;fillColor=none;fontSize=11;verticalAlign=top;align=left;spacingLeft=6;spacingTop=5;" vertex="1" parent="1">
+      <mxGeometry x="20" y="60" width="210" height="440" as="geometry" />
+    </mxCell>
+
+    <!-- Forested FIA plot data -->
+    <mxCell id="fia_plot" value="&lt;b&gt;Forested FIA plot data&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1F6BB0;strokeWidth=3;fillColor=#FFFFFF;fontSize=13;" vertex="1" parent="1">
+      <mxGeometry x="35" y="90" width="180" height="110" as="geometry" />
+    </mxCell>
+
+    <!-- LANDFIRE -->
+    <mxCell id="landfire" value="&lt;b&gt;LANDFIRE&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1F6BB0;strokeWidth=3;fillColor=#FFFFFF;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="35" y="225" width="180" height="90" as="geometry" />
+    </mxCell>
+
+    <!-- DAYMET -->
+    <mxCell id="daymet" value="&lt;b&gt;DAYMET&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1F6BB0;strokeWidth=3;fillColor=#FFFFFF;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="35" y="335" width="180" height="90" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- SPATIAL RANDOM FORESTS IMPUTATION                      -->
+    <!-- ====================================================== -->
+    <mxCell id="spatial_rf" value="Spatial Random Forests Imputation" style="rounded=1;whiteSpace=wrap;html=1;arcSize=15;strokeColor=#00994D;strokeWidth=4;fillColor=#FFFFFF;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="285" y="220" width="155" height="120" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- INPUTS TO FUELMAP CONTAINER                            -->
+    <!-- ====================================================== -->
+    <mxCell id="fuelmap_container" value="Inputs to FuelMap" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=2;fillColor=none;fontSize=11;verticalAlign=top;align=left;spacingLeft=6;spacingTop=5;" vertex="1" parent="1">
+      <mxGeometry x="495" y="60" width="220" height="275" as="geometry" />
+    </mxCell>
+
+    <!-- Forested + fuel FIA plot data -->
+    <mxCell id="forested_fuel" value="Forested + fuel FIA plot data" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1F6BB0;strokeWidth=3;fillColor=#FFFFFF;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="510" y="90" width="190" height="85" as="geometry" />
+    </mxCell>
+
+    <!-- TreeMap box -->
+    <mxCell id="treemap_box" value="TreeMap" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1F6BB0;strokeWidth=3;fillColor=#FFFFFF;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="510" y="200" width="190" height="90" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- FIA DATABASE PROCESSING CONTAINER                      -->
+    <!-- ====================================================== -->
+    <mxCell id="fia_db_container" value="FIA Database Processing" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=2;fillColor=none;fontSize=11;verticalAlign=top;align=left;spacingLeft=6;spacingTop=5;" vertex="1" parent="1">
+      <mxGeometry x="495" y="375" width="220" height="215" as="geometry" />
+    </mxCell>
+
+    <!-- Query FIA to Map TreeMap FIA variables -->
+    <mxCell id="query_treemap" value="Query FIA Database to Map TreeMap FIA variables" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;strokeColor=#00994D;strokeWidth=3;fillColor=#FFFFFF;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="510" y="400" width="190" height="75" as="geometry" />
+    </mxCell>
+
+    <!-- Query FIA to build FVS Input Tables -->
+    <mxCell id="query_fvs" value="Query FIA Database to build FVS Input Tables" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;strokeColor=#00994D;strokeWidth=3;fillColor=#FFFFFF;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="510" y="495" width="190" height="75" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- ASPATIAL RANDOM FORESTS IMPUTATION                     -->
+    <!-- ====================================================== -->
+    <mxCell id="aspatial_rf" value="Aspatial Random Forests Imputation" style="rounded=1;whiteSpace=wrap;html=1;arcSize=15;strokeColor=#00994D;strokeWidth=4;fillColor=#FFFFFF;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="770" y="95" width="160" height="110" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- FUELMAP                                                 -->
+    <!-- ====================================================== -->
+    <mxCell id="fuelmap" value="FuelMap" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;strokeColor=#1F6BB0;strokeWidth=2;fillColor=#FFFFFF;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="785" y="260" width="130" height="55" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- FSIM FIL VALUES                                        -->
+    <!-- ====================================================== -->
+    <mxCell id="fsim_fil" value="FSim FIL values" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;strokeColor=#1F6BB0;strokeWidth=2;fillColor=#FFFFFF;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="770" y="415" width="145" height="55" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- FOREST VEGETATION SIMULATOR                            -->
+    <!-- ====================================================== -->
+    <mxCell id="fvs_sim" value="Forest Vegetation Simulator" style="rounded=1;whiteSpace=wrap;html=1;arcSize=15;strokeColor=#00994D;strokeWidth=4;fillColor=#FFFFFF;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="760" y="510" width="165" height="100" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- FVS OUTPUTS                                            -->
+    <!-- ====================================================== -->
+    <mxCell id="fvs_outputs" value="FVS Outputs" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1F6BB0;strokeWidth=2;fillColor=#FFFFFF;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="985" y="525" width="130" height="75" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- MAPPED ATTRIBUTES OUTER CONTAINER                      -->
+    <!-- ====================================================== -->
+    <mxCell id="mapped_container" value="" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1F6BB0;strokeWidth=3;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="970" y="60" width="390" height="440" as="geometry" />
+    </mxCell>
+
+    <!-- "Mapped attributes" bold label (top-right of container) -->
+    <mxCell id="mapped_label" value="&lt;b&gt;Mapped attributes&lt;/b&gt;" style="text;html=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+      <mxGeometry x="1150" y="75" width="195" height="110" as="geometry" />
+    </mxCell>
+
+    <!-- FIA-measured attributes -->
+    <mxCell id="fia_measured" value="FIA-measured attributes" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1F6BB0;strokeWidth=3;fillColor=#FFFFFF;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="985" y="80" width="155" height="110" as="geometry" />
+    </mxCell>
+
+    <!-- FVS-derived attributes -->
+    <mxCell id="fvs_derived" value="FVS-derived attributes" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1F6BB0;strokeWidth=3;fillColor=#FFFFFF;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="985" y="260" width="155" height="110" as="geometry" />
+    </mxCell>
+
+    <!-- Risk framework attributes -->
+    <mxCell id="risk_attrs" value="Risk framework attributes" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1F6BB0;strokeWidth=3;fillColor=#FFFFFF;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="1160" y="260" width="185" height="110" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- FSIM RISK MAPS                                         -->
+    <!-- ====================================================== -->
+    <mxCell id="fsim_risk" value="FSim Risk Maps" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1F6BB0;strokeWidth=2;fillColor=#FFFFFF;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="1390" y="300" width="130" height="75" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- WILDFIRE RISK FRAMEWORK                                -->
+    <!-- ====================================================== -->
+    <mxCell id="wildfire_risk" value="Wildfire Risk Framework" style="rounded=1;whiteSpace=wrap;html=1;arcSize=15;strokeColor=#00994D;strokeWidth=4;fillColor=#FFFFFF;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="1230" y="515" width="165" height="100" as="geometry" />
+    </mxCell>
+
+    <!-- ====================================================== -->
+    <!-- CONNECTIONS / ARROWS                                   -->
+    <!-- ====================================================== -->
+
+    <!-- Inputs to TreeMap → Spatial RF Imputation -->
+    <mxCell id="e1" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="treemap_container" target="spatial_rf">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Spatial RF → Forested+fuel FIA plot data -->
+    <mxCell id="e2" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="spatial_rf" target="forested_fuel">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Spatial RF → TreeMap box -->
+    <mxCell id="e3" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="spatial_rf" target="treemap_box">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Forested+fuel FIA data → Aspatial RF Imputation -->
+    <mxCell id="e4" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="forested_fuel" target="aspatial_rf">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Aspatial RF → FuelMap -->
+    <mxCell id="e5" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="aspatial_rf" target="fuelmap">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- TreeMap → Query FIA to Map TreeMap vars -->
+    <mxCell id="e6" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="treemap_box" target="query_treemap">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- TreeMap → Query FIA to build FVS Input Tables -->
+    <mxCell id="e7" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="treemap_box" target="query_fvs">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="605" y="310" />
+          <mxPoint x="580" y="310" />
+          <mxPoint x="580" y="490" />
+          <mxPoint x="605" y="490" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+
+    <!-- FuelMap → FIA-measured attributes -->
+    <mxCell id="e8" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="fuelmap" target="fia_measured">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Query FIA to Map TreeMap vars → FIA-measured attributes -->
+    <mxCell id="e9" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.8;entryDx=0;entryDy=0;" edge="1" parent="1" source="query_treemap" target="fia_measured">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Query FIA to build FVS Input Tables → Forest Vegetation Simulator -->
+    <mxCell id="e10" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="query_fvs" target="fvs_sim">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- FSim FIL values → Forest Vegetation Simulator -->
+    <mxCell id="e11" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="fsim_fil" target="fvs_sim">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Forest Vegetation Simulator → FVS Outputs -->
+    <mxCell id="e12" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="fvs_sim" target="fvs_outputs">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- FVS Outputs → FVS-derived attributes -->
+    <mxCell id="e13" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="fvs_outputs" target="fvs_derived">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- FSim Risk Maps → Wildfire Risk Framework -->
+    <mxCell id="e14" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="fsim_risk" target="wildfire_risk">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Wildfire Risk Framework → Risk framework attributes -->
+    <mxCell id="e15" value="" style="endArrow=block;endFill=1;html=1;strokeWidth=2;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="wildfire_risk" target="risk_attrs">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+  </root>
+</mxGraphModel>

@@ -166,7 +166,7 @@ for (zone_input in zones_list){
   
   lf_zone<- lf_zones[lf_zones$ZONE_NUM == zone_input,]
   
-  message("cropping, masking, and pre-processing layers")
+  message("cropping, masking, and processing layers")
   
   # EVC and EVT GP prep
   ########################################################################
@@ -175,7 +175,6 @@ for (zone_input in zones_list){
   evc_zone<- terra::classify(terra::crop(evc, lf_zone, mask = TRUE),
                              evc_forest_codes_mat, right = NA)
   
-
   # Crop EVT, mask by EVC, Reclassify to EVT_GP, and Reclassify some gps to NA
   evt_gp_zone <- terra::classify(
     terra::classify(terra::crop(evt, evc_zone, mask = TRUE),evt_levels),

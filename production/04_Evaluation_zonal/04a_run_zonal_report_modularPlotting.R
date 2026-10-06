@@ -12,11 +12,13 @@
 
 # IF RUNNING STANDALONE: 
 #------------------------------------------#
-standalone <- "N"
-cur_zone_zero_standalone <- "z01"
-year_standalone <- 2020
-project_standalone <- glue::glue("{year_standalone}_Production_newXtable")
-eval_type_standalone <- "TargetLayerComparison"
+# The pipeline defines eval_type_in before sourcing this script. Prefer
+# pipeline mode in that case, while keeping direct script runs standalone.
+standalone <- if (exists("eval_type_in", inherits = FALSE)) "N" else "Y"
+cur_zone_zero_standalone <- "z66"
+year_standalone <- 2023
+project_standalone <- glue::glue("{year_standalone}_Production_rerun_w2022model_newConfig_TEST")
+eval_type_standalone <- "CV"
 
 
 
@@ -37,7 +39,7 @@ eval_vars_cat_cont <- c(eval_vars_cat, attributevars)
 # Eval report for OOB or derived vars
 # Options: "model_eval", "TargetLayerComparison", "OOB_manual", "CV"
 
-eval_type <- eval_type_in
+eval_type <- if (standalone == "Y") eval_type_standalone else eval_type_in
 #eval_type <- "TargetLayerComparison"
 #eval_type <- "OOB" 
 #eval_type <- "CV"
@@ -143,6 +145,7 @@ rmd_path <- glue::glue("{this_dir}/04b_zonal_eval_report_generator_modularPlotti
 # set dir for temporary outputs - needs to be a place w/ write permissions for R (network drives aren't allowed)
 tmpout_dir <- tmp_dir
 
+
 # set default plot labels - these will be updated for each evaluation type
 plot_labels <- c("Imputed", "Observed")
 
@@ -225,14 +228,13 @@ evt_gp_metadata <- read.csv(glue::glue("{home_dir}/01_Data/02_Landfire/LF_230/Ve
   distinct()
 
 
-# Load X table
+# Load the exported model X table
 #------------------------------------------#
 
-# load X_df 
-X_df <- read.csv(xtable_path_model)
+model_xtable <- read.csv(xtable_path_model)
 
 # Plots available in zone
-numPltsZone_XdfModel <- nrow(X_df)
+numPltsZone_XdfModel <- nrow(model_xtable)
 
 # Percent of available plots imputed
 percent_avlbPlts_imputed <- round((100 * (unique_pltsZone/numPltsZone_XdfModel)), 2)
@@ -246,17 +248,17 @@ rat <- load_RAT(rat_path,
                 CN_column = "PLT_CN", 
                 ID_column = "TM_ID")
 
-# Join RAT and X_df into rat_x
+# Join RAT and the exported model X table into rat_x
 #-----------------------------------------------------------#
 
-X_df %<>% 
+model_xtable %<>%
   dplyr::rename("TM_ID" = tm_id)
 
-# join RAT with X df using CN - because TM_ID varies between versions of TreeMap
+# join RAT with model_xtable using CN - because TM_ID varies between versions of TreeMap
 # joining by TM_ID will cause an error if joining with an older RAT
 rat_x <- rat %>%
   select(-TM_ID) %>%
-  right_join(X_df, by = "CN") %>%
+  right_join(model_xtable, by = "CN") %>%
   select(c(CN, TM_ID, all_of(eval_vars_cat_cont))) %>%
   # filter to plots with values
   #filter(!is.na(BALIVE)) %>%
@@ -321,25 +323,35 @@ names(rat_freq_all) <- eval_vars_cat
 # Render report
 #------------------------------------------#
 
-rmarkdown::render(rmd_path,
-                  output_format = report_format,
-                  output_file = glue::glue("{output_name}_eval_report_{eval_type}"),
-                  output_dir = tmpout_dir,
-                  #build df of params to share with rmd
-                  params = list(raster_name = output_name,
-                                zone_num = zone_num,
-                                eval_type = eval_type,
-                                eval_vars= eval_vars_cat,
-                                cms_path = cms_path, 
-                                unique_pltsZone = unique_pltsZone, 
-                                numPltsZone_XdfModel = numPltsZone_XdfModel, 
-                                percent_avlbPlts_imputed = percent_avlbPlts_imputed, 
-                                rat_x_catVarsSummary_df = rat_x_catVarsSummary_df)
-)
-
-if(eval_type %in% c("OOB", "CV")){
-    file.remove(tmp_figs_list)
+if (!dir.exists(tmpout_dir)) {
+  dir.create(tmpout_dir, recursive = TRUE)
 }
+
+figure_stage_dir <- tempfile(
+  pattern = glue::glue("{output_name}_{eval_type}_figures_"),
+  tmpdir = tmpout_dir
+)
+dir.create(figure_stage_dir, recursive = TRUE)
+
+rendered_report_path <- tryCatch(
+  rmarkdown::render(rmd_path,
+                    output_format = report_format,
+                    output_file = glue::glue("{output_name}_eval_report_{eval_type}"),
+                    output_dir = tmpout_dir,
+                    #build df of params to share with rmd
+                    params = list(raster_name = output_name,
+                                  zone_num = zone_num,
+                                  eval_type = eval_type,
+                                  eval_vars = eval_vars_cat,
+                                  cms_path = cms_path,
+                                  unique_pltsZone = unique_pltsZone,
+                                  numPltsZone_XdfModel = numPltsZone_XdfModel,
+                                  percent_avlbPlts_imputed = percent_avlbPlts_imputed,
+                                  rat_x_catVarsSummary_df = rat_x_catVarsSummary_df,
+                                  figure_stage_dir = figure_stage_dir)
+  ),
+  finally = unlink(figure_stage_dir, recursive = TRUE, force = TRUE)
+)
 
 # File Organization
 #------------------------------------------#
@@ -349,18 +361,33 @@ fileExtension <- document_formatExtensionDict[[report_format]]
 
 message("\n\nMoving rendered report from tmp directory to output directory...")
 
+report_output_dir <- glue::glue("{eval_dir}/04_Eval_Reports")
+if (!dir.exists(report_output_dir)) {
+  dir.create(report_output_dir, recursive = TRUE)
+}
+
+report_output_path <- file.path(
+  report_output_dir,
+  glue::glue("{output_name}_eval_report_{eval_type}{fileExtension}")
+)
 
 # move report from tmpout dir to desired out dir
-file.copy(from=glue::glue("{tmpout_dir}/{output_name}_eval_report_{eval_type}{fileExtension}"),
-          #to= glue::glue("{tmp_output_dir}/"), 
-          to = glue::glue("{eval_dir}/04_Eval_Reports/"),
-          overwrite = TRUE, recursive = FALSE,
-          copy.mode = TRUE)
+report_copy_succeeded <- file.copy(
+  from = rendered_report_path,
+  to = report_output_path,
+  overwrite = TRUE,
+  recursive = FALSE,
+  copy.mode = TRUE
+)
+
+if (!report_copy_succeeded) {
+  stop(glue::glue("Failed to copy rendered report to {report_output_path}."))
+}
 
 # remove file from tmp location
-file.remove(glue::glue("{tmpout_dir}/{output_name}_eval_report_{eval_type}{fileExtension}"))
+unlink(rendered_report_path)
 
-message(glue::glue("Report render complete! Output file: {eval_dir}/04_Eval_Reports/{output_name}_eval_report_{eval_type}{fileExtension}\n\n"))
+message(glue::glue("Report render complete! Output file: {report_output_path}\n\n"))
 
 #Sys.time() - ptm
 

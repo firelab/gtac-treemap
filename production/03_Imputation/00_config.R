@@ -8,8 +8,8 @@ zones_list <- "all" # set to "all" or a vector of zone numbers (e.g., c(1, 2, 3)
 #zones_list <- c(1)
 eval_type_list <- c("TargetLayerComparison", "CV")
 
-exportEvalReportStats <- TRUE
-override_zonal_params <- FALSE
+export_eval_report_stats <- TRUE
+override_zonal_params <- TRUE
 
 # 2. PROJECT INPUTS
 #-----------------------------------------#
@@ -25,8 +25,10 @@ model_year <- 2024
 model_version <- "2024_Production_newXtable"
 model_version_name <- "2024_Production"
 model_path <- NA # If NA, will use the default model path based on model_year and model_version_name. If a path is provided, will use that path instead of the default path.
+model_exists_for_reuse <- TRUE # TRUE uses the older model as read-only but prepares X/Y tables under this project. FALSE builds a new model and tables under this project.
+allow_model_artifact_overwrite <- FALSE # Safety guard. Keep FALSE for production. New model builds must use unused paths in the active project; reused model artifacts are never rebuilt.
 model_set_seed <- TRUE # TRUE or FALSE; if TRUE, will set a seed for reproducibility of the model build step. If FALSE, will not set a seed and will produce a different model each time the model build step is run.
-model_seed_value <- 2024 # Model seed value if model_set_seed is TRUE. If model_set_seed is FALSE, this value will be ignored.
+model_seed_value <- 56789 # Model seed value if model_set_seed is TRUE. If model_set_seed is FALSE, this value will be ignored.
 
 # 4. GEOSPATIAL & VARIABLES
 #-----------------------------------------#
@@ -51,15 +53,23 @@ attributevars <- c("BALIVE", "GSSTK", "QMD", "SDIsum", "CANOPYPCT",
                    "CARBON_D", "CARBON_L", "CARBON_DOWN_DEAD", 
                    "TPA_DEAD", "TPA_LIVE")
 
-# 5. TEST APPLICATION (Zonal optional overrides)
+# 5. Parallelization settings
+#----------------------------------------#
+# Number of cores
+ncores <- 35
+
+# 6. TEST APPLICATION (Zonal optional overrides)
 #-----------------------------------------#
 aoi_path <- NA
 aoi_name <- NA
 
-# 6. INTERNAL PIPELINE GUARDS
+# 7. INTERNAL PIPELINE GUARDS
 #-----------------------------------------#
 # Exclude runner-only script path/runtime objects from saved project and zonal env files.
 saved_env_exclusions <- c(
+    "dry_run",
+    "dry_run_project_env_path",
+    "preflight_script",
     "config_script",
     "projectInput_script",
     "zoneInput_script",
@@ -73,5 +83,35 @@ saved_env_exclusions <- c(
     "reportGenerator_script",
     "assembleAttribute_script",
     "runner_script_paths",
-    "restore_runner_script_paths"
+    "restore_runner_script_paths",
+    "runner_runtime_names",
+    "runner_runtime_state",
+    "restore_runner_runtime_state",
+    "run_stage_setup_project_env",
+    "run_stage_setup_zonal_env",
+    "run_stage_model_build",
+    "run_stage_imputation",
+    "run_stage_assemble_imputation",
+    "run_stage_evaluation",
+    "run_stage_report_generation",
+    "run_stage_assemble_attribute",
+    "run_eval_target_layer_comparison",
+    "run_eval_oob_manual",
+    "run_eval_cv",
+    "configured_eval_type_list",
+    "allowed_eval_type_flags",
+    "evaluation_type_list",
+    "allowed_report_type_flags",
+    "report_type_list",
+    "run_report_cv",
+    "run_report_target_layer_comparison",
+    "run_report_oob_manual",
+    "run_report_model_eval",
+    "run_timestamp",
+    "timing_log",
+    "timing_output_dir",
+    "timing_report_path",
+    "append_timing_row",
+    "run_timed_step",
+    "write_timing_report"
 )

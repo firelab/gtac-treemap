@@ -23,6 +23,15 @@ evt_pct_thresh <- .3
 # choose number of folds
 k = 10
 
+# fixed seed ensures the same observations are assigned to folds across runs
+cv_seed <- 123
+
+# Set FALSE only to replay CV artifacts created by the historical single-stream
+# RNG implementation. Future production runs should retain the TRUE default.
+if (!exists("cv_use_per_fold_seeds", inherits = FALSE)) {
+  cv_use_per_fold_seeds <- TRUE
+}
+
 # list variables to evaluate
 eval_vars_cat <- c("evc", "evh", "evt_gp", "disturb_code", "disturb_code_bin", "disturb_year")
 #eval_vars_cat <- c(yvars, "disturb_code", "evt_gp")
@@ -79,37 +88,67 @@ message("Loading data for cross-validation")
 yai <- readr::read_rds(model_path)
 
 
-# Load X and Y dfs
+# Load the exported model X and Y tables
 # ---------------------------------------------------------- #
 
+# Hash the exact serialized tables before parsing or filtering them.
+cv_input_file_hashes <- tm_file_hashes(c(
+  x_table = xtable_path_model,
+  y_table = ytable_path_model,
+  model = model_path
+))
 
-# load X_df 
-X_df <- read.csv(xtable_path_model) 
+# load exported model X table
+model_xtable <- read.csv(xtable_path_model)
 
 # load Y_df 
 Y_df <- read.csv(ytable_path_model)  
 
+if (!identical(as.character(model_xtable$tm_id), as.character(Y_df$tm_id))) {
+  stop("Cross-validation X and Y tables do not have identical ordered tm_id values.")
+}
+
+if (anyDuplicated(model_xtable$tm_id) || anyNA(model_xtable$tm_id)) {
+  stop("Cross-validation tm_id values must be present and unique.")
+}
+
+cv_prefilter_crosswalk <- data.frame(
+  CN = as.character(model_xtable$CN),
+  tm_id = as.character(model_xtable$tm_id),
+  stringsAsFactors = FALSE
+)
+
 # Identify Groups that comprise less than the threshold pct of total
-gps_to_drop <- X_df %>%
+gps_to_drop <- model_xtable %>%
   group_by(evt_gp_remap) %>%
   summarize(n = n(),
-            total = nrow(X_df), 
+            total = nrow(model_xtable),
             pct = 100 * (n/total)) %>%
   filter(pct < evt_pct_thresh) %>%
   select(evt_gp_remap) %>% 
   mutate(evt_gp_remap = as.integer(evt_gp_remap)) %>%
   as.list()
 
-# remove EVT-GPs from Xdf and Ydf and drop levels
-X_df %<>% filter(evt_gp_remap %notin% gps_to_drop) %>%
+# remove EVT-GPs from the model X/Y tables and drop levels
+model_xtable %<>% filter(evt_gp_remap %notin% gps_to_drop) %>%
   droplevels()
 
 Y_df %<>% filter(evt_gp_remap %notin% gps_to_drop) %>%
   droplevels()
 
+if (!identical(as.character(model_xtable$tm_id), as.character(Y_df$tm_id))) {
+  stop("Filtered cross-validation X and Y tables do not have identical ordered tm_id values.")
+}
+
+cv_ordered_crosswalk <- data.frame(
+  CN = as.character(model_xtable$CN),
+  tm_id = as.character(model_xtable$tm_id),
+  stringsAsFactors = FALSE
+)
+
 # apply row names - must be treemap id
 # important to do this AFTER all other data frame processing
-row.names(X_df) <- X_df$tm_id
+row.names(model_xtable) <- model_xtable$tm_id
 row.names(Y_df) <- Y_df$tm_id
 
 
@@ -122,17 +161,17 @@ rat <- load_RAT(rat_path,
                 CN_column = "PLT_CN", 
                 ID_column = "TM_ID")
 
-# Join RAT and X_df into rat_x
+# Join RAT and the exported model X table into rat_x
 #-----------------------------------------------------------#
 
-X_df %<>% 
+model_xtable %<>%
   dplyr::rename("TM_ID" = tm_id)
 
 # join RAT with X df using CN - because TM_ID varies between versions of TreeMap
 # joining by TM_ID will cause an error if joining with an older RAT
 rat_x <- rat %>%
   select(-TM_ID) %>%
-  right_join(X_df, by = "CN") %>%
+  right_join(model_xtable, by = "CN") %>%
   select(c(CN, TM_ID, all_of(eval_vars_cat_cont))) %>%
   # filter to plots with values
   #filter(!is.na(BALIVE)) %>%
@@ -149,8 +188,62 @@ rat_x <- rat %>%
 message(glue::glue("running {k}-fold cross-validation"))
 
 # make folds
-set.seed(123) # for reproducibility
-folds <- caret::createMultiFolds(y = row.names(X_df), k = k, times = 1)
+set.seed(cv_seed)
+folds <- caret::createMultiFolds(y = row.names(model_xtable), k = k, times = 1)
+
+# Each fold gets an independent, recorded seed so it can be replayed alone.
+fold_seeds <- stats::setNames(cv_seed + seq_along(folds), names(folds))
+all_row_indices <- seq_len(nrow(model_xtable))
+fold_membership <- lapply(seq_along(folds), function(i) {
+  training_indices <- as.integer(folds[[i]])
+  assessment_indices <- setdiff(all_row_indices, training_indices)
+
+  list(
+    fold_name = names(folds)[i],
+    seed = unname(fold_seeds[i]),
+    training_indices = training_indices,
+    training_tm_id = cv_ordered_crosswalk$tm_id[training_indices],
+    assessment_indices = assessment_indices,
+    assessment_tm_id = cv_ordered_crosswalk$tm_id[assessment_indices]
+  )
+})
+names(fold_membership) <- names(folds)
+
+cv_design_path <- file.path(
+  eval_dir,
+  "03_Cross_Validation",
+  glue::glue("{output_name}_CV_design.RDS")
+)
+
+cv_design <- list(
+  schema_version = "1.0.0",
+  artifact_type = "TreeMap cross-validation design",
+  status = "initialized",
+  created_at_utc = format(Sys.time(), tz = "UTC", usetz = TRUE),
+  zone = cur_zone_zero,
+  output_name = output_name,
+  git = tm_git_provenance(),
+  files = cv_input_file_hashes,
+  prefilter_ordered_cn_tm_id_crosswalk = cv_prefilter_crosswalk,
+  ordered_cn_tm_id_crosswalk = cv_ordered_crosswalk,
+  dropped_tm_id = setdiff(cv_prefilter_crosswalk$tm_id, cv_ordered_crosswalk$tm_id),
+  filtering = list(evt_pct_thresh = evt_pct_thresh, evt_groups_dropped = gps_to_drop),
+  folds = list(
+    k = k,
+    times = 1L,
+    generation_seed = cv_seed,
+    seed_strategy = if (isTRUE(cv_use_per_fold_seeds)) {
+      "independent_per_fold"
+    } else {
+      "legacy_single_stream"
+    },
+    per_fold_seeds_applied = isTRUE(cv_use_per_fold_seeds),
+    membership = fold_membership
+  ),
+  runtime = tm_runtime_provenance(c("yaImpute", "randomForest", "caret", "dplyr", "readr"))
+)
+
+tm_write_provenance(cv_design, cv_design_path)
 
 cv <- data.frame()
 
@@ -164,10 +257,13 @@ for (i in seq_along(folds)) {
   fold <- unlist(folds[i])
   
   # subset input data frames
-  X_fold <- X_df[fold,]
+  X_fold <- model_xtable[fold,]
   Y_fold <- Y_df[fold,]
   
   # fit the model
+  if (isTRUE(cv_use_per_fold_seeds)) {
+    set.seed(fold_seeds[i])
+  }
   yai_fold <- yaImpute::yai(X_fold, Y_fold,
                             method = "randomForest",
                             ntree = 250)
@@ -271,6 +367,15 @@ cms
 # save cms as RDS
 write_rds(cms, file = 
             glue::glue('{eval_dir}/03_Cross_Validation/{output_name}_CMs_CV.RDS'))
+
+cv_result_path <- glue::glue(
+  '{eval_dir}/03_Cross_Validation/{output_name}_CMs_CV.RDS'
+)
+cv_design$status <- "completed"
+cv_design$completed_at_utc <- format(Sys.time(), tz = "UTC", usetz = TRUE)
+cv_design$result_files <- tm_file_hashes(c(confusion_matrices = cv_result_path))
+cv_design$fold_model_random_state_after <- tm_rng_state()
+tm_write_provenance(cv_design, cv_design_path)
 
 gc()
 

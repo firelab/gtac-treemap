@@ -1,9 +1,13 @@
 {
   "servers": {
     "geeviz": {
-      "command": "python",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
       "args": ["-m", "geeViz.mcp.server"],
       "cwd": "${workspaceFolder}"
+    },
+    "drawio": {
+      "command": "npx",
+      "args": ["-y", "@drawio/mcp"]
     }
   }
 }

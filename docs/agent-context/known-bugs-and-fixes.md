@@ -2,6 +2,160 @@
 
 This document tracks known bugs, gotchas, tricky edge cases, and their corresponding fixes across the GTAC Treemap repository to retain knowledge across sessions.
 
+## 2026-10-05 - Pipeline Had No Setup-Aware Dry-Run Validation
+
+- Symptoms:
+	- Operators could not validate a selected run plan, required packages, script syntax, saved parameters, and stage inputs without starting model or raster computation.
+	- Saved project/zonal environments could contain stale runner toggles and replace the controls selected at the top of the runner when loaded into the global environment.
+- Root cause:
+	- The runner had no separate preflight path and serialized broad global environments that included runner-owned state.
+- Fix implemented:
+	- Added `dry_run` to `production/03_Imputation/00_pipeline_runner.R`.
+	- Dry runs execute the lightweight project and zonal environment setup stages, then validate scripts, packages, parameters, input schemas, and planned producer/consumer dependencies.
+	- Dry runs do not execute model preparation, imputation, raster assembly, evaluation, report rendering, or attribute assembly, and do not write a timing report.
+	- Runner-owned stage/report controls are restored after environment loads and excluded from newly saved environments so stale serialized controls cannot alter the current plan.
+	- Added explicit preflight failures for known incompatible plans, including a CSV RAT with `OOB_manual` and the currently inverted standalone condition in attribute assembly.
+- Verification:
+	- All modified R files parse with R 4.6.0 and report no editor diagnostics.
+	- A data-backed zone 66 dry run rebuilt the project/zonal parameter environments and passed preflight without executing computational stages.
+
+## 2026-10-05 - CV Reports Could Not Run Without Rerunning Cross-Validation
+
+- Symptoms:
+	- Setting `run_eval_cv <- FALSE` removed `CV` from the shared evaluation-type list.
+	- The report-generation loop used that same filtered list, so it could not render a report from an existing CV confusion-matrix artifact.
+- Root cause:
+	- Evaluation execution and report selection were coupled through one destructively filtered `eval_type_list`.
+	- The report script's hard-coded standalone setting could also replace pipeline state when sourced by the runner.
+- Fix implemented:
+	- Added `run_report_cv` as an independent runner setting.
+	- Preserved the configured evaluation allowlist and derived separate `evaluation_type_list` and `report_type_list` objects.
+	- CV report generation now reads existing CV artifacts without sourcing or rerunning the cross-validation script when `run_eval_cv <- FALSE` and `run_report_cv <- TRUE`.
+	- Report execution now selects pipeline mode automatically when the runner supplies `eval_type_in`.
+- Verification:
+	- Parse the modified runner, configuration, and report scripts with the production R installation.
+	- For a data-backed report-only run, confirm the existing `_CMs_CV.RDS` and `_CV_design.RDS` hashes and timestamps do not change while the CV report is regenerated.
+
+## 2026-10-02 - Reused Model Runs Could Overwrite the Source Project's X/Y Tables
+
+- Symptoms:
+	- A newer project configured to reuse an older model resolved `model_path`, `xtable_path_model`, and `ytable_path_model` into the older model-producing project.
+	- If model preparation ran, newly assembled reference tables could replace the older project's X/Y CSVs and change `tm_id` assignments used by historical evaluations.
+- Root cause:
+	- Zonal setup treated the model file and model-input tables as one artifact set rooted at `model_project_dir`.
+	- The build script combined table preparation, model fitting, and all three writes, so it could not safely prepare new-project tables independently of the reused model.
+- Fix implemented:
+	- Reused `model_path` remains in the source model project and is read-only.
+	- X/Y output paths now always resolve under the active project's zonal `xytables` directory.
+	- In reuse mode, the model preparation stage creates only the active project's X/Y tables and provenance; it does not fit, evaluate, or write the model.
+	- Existing complete active-project X/Y pairs are preserved. Incomplete pairs, old-project table paths, missing reused models, and silent overwrites stop the run.
+	- New model builds are restricted to unused model/X/Y paths inside the active project unless an explicit overwrite escape hatch is enabled.
+- Verification:
+	- All modified R scripts parse with R 4.6.0.
+	- Policy tests confirmed new-project table preparation, preservation of complete table pairs, rejection of incomplete pairs, and rejection of X/Y paths beside the reused source model.
+
+## 2026-10-02 - Model Runs Did Not Preserve Inputs, Fold Design, or Runtime Provenance
+
+- Symptoms:
+	- Cross-validation raw confusion matrices could differ between otherwise similar project reruns, but saved artifacts did not establish whether X/Y table drift, row order, fold membership, RNG state, code, or package versions caused the difference.
+	- Individual CV folds could not be replayed independently because only one seed was set before fold generation and no fold membership or per-fold seeds were saved.
+- Root cause:
+	- Imputation model builds saved the model and exported X/Y tables without a provenance sidecar.
+	- CV saved only derived evaluation artifacts; its input hashes, ordered identifiers, fold design, and runtime were transient.
+- Fix implemented:
+	- Added shared provenance helpers that capture the Git commit SHA and dirty state, SHA-256 file hashes, R and package versions, RNG state, and R session information.
+	- New model builds write an adjacent `_provenance.RDS` sidecar containing input/output hashes, the ordered `CN`/`tm_id` crosswalk, model settings, and model seed/RNG state.
+	- CV now validates ordered X/Y `tm_id` identity and writes a `_CV_design.RDS` artifact containing pre/post-filter crosswalks, dropped IDs, complete fold membership, and a deterministic seed for each fold.
+	- The CV design is updated after successful evaluation with the raw confusion-matrix artifact hash and completion time.
+- Verification:
+	- All changed R scripts parse with R 4.6.0.
+	- A helper smoke test verified Git SHA capture, SHA-256 file hashing, runtime capture, RDS writing, and RDS round-trip behavior.
+	- Replayed `z01` using the archived pre-overwrite X/Y tables from the 2022 production rerun and the historical seed-123 single RNG stream.
+	- All six raw confusion matrices (`evc`, `evh`, `evt_gp`, `disturb_code`, `disturb_code_bin`, and `disturb_year`) exactly matched the baseline: 487,548 observations each and zero differing cells.
+	- The replay proves X/Y table drift fully explains the prior `z01` raw confusion-matrix differences.
+- Follow-up:
+	- Per-fold independent seeds are new behavior; do not use them when attempting to reproduce a CV artifact generated by the older single-stream implementation.
+
+## 2026-10-01 - Successful Imputation Runner Failed Because `pipeline_error` Was Removed
+
+- Symptoms:
+	- Imputation and evaluation completed and printed the success banner and elapsed time.
+	- The runner then failed with `Error in eval(ei, envir) : object 'pipeline_error' not found`.
+- Root cause:
+	- `00_pipeline_runner.R` initialized `pipeline_error` before its outer `tryCatch()` and checked it after writing the timing report so genuine pipeline errors could be rethrown.
+	- The per-zone workspace cleanup removed every object not in an explicit whitelist.
+	- Because `pipeline_error` was missing from that whitelist, a successful zone removed the sentinel before the final check evaluated it.
+- Fix implemented:
+	- Added `pipeline_error` to the per-zone cleanup whitelist so the sentinel remains available through the runner epilogue.
+	- Retained the existing error handler and final rethrow behavior so genuine pipeline failures still propagate after timing output is written.
+- Verification:
+	- Parse the runner with the production R installation.
+	- Confirm the cleanup preserves a `NULL` sentinel on the success path and a captured condition on the failure path.
+	- The next data-backed run should complete without the missing-object error while still surfacing genuine pipeline errors.
+
+## 2026-10-01 - CV Evaluation Report Failed Because `this_proj` Was Undefined
+
+- Symptoms:
+	- `TargetLayerComparison` reports rendered successfully, but CV report generation stopped in the supplemental-figure chunk with:
+		- `Failed to evaluate glue component {this_proj}`
+		- `object 'this_proj' not found`
+	- The failure occurred near 80% completion while knitting `04b_zonal_eval_report_generator_modularPlotting.Rmd`.
+- Root cause:
+	- The Rmd built a shared repository-local figure staging path from `this_proj`.
+	- `this_proj` was only initialized by the standalone branch of the report runner, so normal pipeline renders did not provide it.
+	- The shared staging directory could also retain stale PNGs between report types or collide with another render.
+- Fix implemented:
+	- The report runner now creates a unique local figure staging directory beneath `tmpout_dir` for every render and passes it explicitly as the `figure_stage_dir` R Markdown parameter.
+	- CV and `OOB_manual` now use one configuration-driven Rmd chunk that stages and includes only figures for the current evaluation type.
+	- The runner removes the staging directory in a `tryCatch(..., finally = ...)` block after success or failure.
+	- The runner uses the path returned by `rmarkdown::render()` when copying the completed report and checks that the copy succeeds before deleting the temporary document.
+- Verification:
+	- Parsed the report runner and all R code extracted from the Rmd successfully with R 4.6.
+	- Full data-backed CV and `OOB_manual` renders remain the operational end-to-end verification.
+
+## 2026-10-01 - `rmarkdown` Cannot Find Pandoc in New Production Environment Setup
+
+- Symptoms:
+	- R Markdown or scripts that depend on `rmarkdown` fail with:
+		- `pandoc version 2.8 or higher is required and was not found`
+		- `see the help page ?rmarkdown::pandoc_available`
+	- Failure is especially common immediately after configuring a new production environment or installing R/RStudio on a new machine.
+	- `pandoc.exe` may exist on disk, but `rmarkdown::pandoc_available("2.8")` still returns `FALSE` in non-RStudio R sessions.
+- Root cause:
+	- `rmarkdown` does not always auto-detect Pandoc in fresh Windows environments, particularly when code is run outside the RStudio IDE.
+	- In this case, RStudio bundled a valid Pandoc installation at:
+		- `C:\Program Files\RStudio\resources\app\bin\quarto\bin\tools\pandoc.exe`
+	- However, `RSTUDIO_PANDOC` was unset, so standalone R sessions could not resolve that Pandoc location.
+- Fix implemented:
+	- Set the user environment variable `RSTUDIO_PANDOC` to the RStudio Pandoc tools directory:
+		- `C:\Program Files\RStudio\resources\app\bin\quarto\bin\tools`
+	- Verified success with:
+		- `rmarkdown::pandoc_available("2.8") == TRUE`
+		- detected Pandoc version `3.8.3`
+- Follow-up:
+	- Restart VS Code, any open terminals, and any running R sessions after setting the environment variable so they inherit the updated environment.
+	- For one-off recovery inside an already-running R session, use:
+		- `Sys.setenv(RSTUDIO_PANDOC = "C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools")`
+	- Treat this as a standard environment check when provisioning a new production machine.
+
+## 2026-09-29 - Imputation Default Tile Selection Only Ran Tile 1
+
+- Symptoms:
+	- `04_run_imputation.R` logs `working on tile 1 of 42!` and then immediately finishes the zone.
+	- `05_assemble_imputation_rasters.R` fails with a large pixel-count mismatch such as:
+		- `Imputed: 3082426`
+		- `Target: 69717604`
+- Root cause:
+	- In `production/03_Imputation/04_run_imputation.R`, the default tile selector used `seq_along(length(tiles))`.
+	- `length(tiles)` is a scalar, so `seq_along(length(tiles))` always returns `1` instead of `1:n_tiles`.
+	- As a result, only the first tile was imputed unless `which_tiles` was explicitly set.
+- Fix implemented:
+	- Replaced the selector with `seq_along(tiles)` so the default path includes every tile.
+	- Added validation that stops early if `which_tiles` is empty or contains indices outside `1:n_tiles`.
+- Follow-up:
+	- Remove any partial tile outputs for affected zones before rerunning so assembly only sees a complete, fresh tile set.
+	- Assembly now reads an imputation tile manifest and fails before mosaicking if any expected tile files are missing.
+
 ## 2026-08-24 - Lineage Tag Key Collisions Cause False Metadata Verification Failures
 
 - Symptoms:

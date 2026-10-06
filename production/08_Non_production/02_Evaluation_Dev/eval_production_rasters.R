@@ -234,7 +234,7 @@ t <- table
 
 noDataVal = 99
 
-#eval_cm_function <- function(t, noDataVal) {
+eval_cm_function <- function(t, noDataVal) {
   
   #require(c(tidyverse, caret))
   

@@ -1,5 +1,5 @@
 # Setup Dirs file
-production/00_Library/setup_dirs.local.example.R
+production/00_Library/setup_dirs.local.R
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -122,8 +122,6 @@ venv.bak/
 # Rope project settings
 .ropeproject
 
-
-
 # mkdocs documentation
 /site
 
@@ -140,3 +138,10 @@ dmypy.json
 .Rhistory
 .Rapp.history
 .lintr
+
+# Generated project comparison reports
+comparison_results/
+
+# Private local files
+gtac_production_scripts/00_Library/setup_dirs.R
+.vscode/

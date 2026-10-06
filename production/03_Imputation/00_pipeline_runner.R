@@ -10,19 +10,26 @@ dry_run <- TRUE # Set to TRUE to test the runner without executing the imputatio
 # Runner stage controls (preferred location)
 # ------------------------------------------
 # These toggles standardize orchestration control in the pipeline runner.
-run_stage_setup_project_env <- TRUE
-run_stage_setup_zonal_env <- TRUE
+run_stage_setup_project_env <- TRUE # must be enabled
+run_stage_setup_zonal_env <- TRUE # must be enabled
 run_stage_model_build <- TRUE
-run_stage_imputation <- TRUE
-run_stage_assemble_imputation <- TRUE
+run_stage_imputation <- FALSE
+run_stage_assemble_imputation <- FALSE
 run_stage_evaluation <- TRUE
 run_stage_report_generation <- TRUE
-run_stage_assemble_attribute <- TRUE
+run_stage_assemble_attribute <- FALSE
 
 # Optional evaluation sub-stage toggles.
-run_eval_target_layer_comparison <- TRUE
-run_eval_cv <- TRUE
-run_eval_oob_manual <- TRUE
+run_eval_target_layer_comparison <- FALSE
+run_eval_cv <- FALSE
+run_eval_oob_manual <- FALSE
+
+# Optional report sub-stage toggles. Reports use existing evaluation artifacts
+# and do not rerun the corresponding evaluation.
+run_report_cv <- TRUE
+run_report_target_layer_comparison <- TRUE
+run_report_oob_manual <- FALSE
+run_report_model_eval <- TRUE
 
 #=======================================================================
 
@@ -36,7 +43,6 @@ zoneInput_script <- "production/03_Imputation/02_setup_zonal_env.R"
 buildImputation_script <- "production/03_Imputation/03_build_imputation.R"
 runImputation_script <- "production/03_Imputation/04_run_imputation.R"
 assembleImputation_script <- "production/03_Imputation/05_assemble_imputation_rasters.R"
-buildRasterAttr_script <- "production/03_Imputation/06_build_imputation_raster_attribute_tables.R"
 
 # Evaluation scripts
 targetLayerComparison_script <- "production/04_Evaluation_zonal/01_target_layer_comparison.R"
@@ -57,7 +63,6 @@ runner_script_paths <- list(
   buildImputation_script = buildImputation_script,
   runImputation_script = runImputation_script,
   assembleImputation_script = assembleImputation_script,
-  buildRasterAttr_script = buildRasterAttr_script,
   targetLayerComparison_script = targetLayerComparison_script,
   OOBEvaluation_script = OOBEvaluation_script,
   CV_script = CV_script,
@@ -183,13 +188,29 @@ if (!requireNamespace("glue", quietly = TRUE)) {
 # Load pipeline configuration after minimal bootstrap dependencies are available
 source(config_script)
 
-# Apply optional evaluation sub-stage filtering.
+# Apply optional evaluation and report sub-stage filtering.
+configured_eval_type_list <- eval_type_list
+
 allowed_eval_type_flags <- c(
   TargetLayerComparison = isTRUE(run_eval_target_layer_comparison),
   OOB_manual = isTRUE(run_eval_oob_manual),
   CV = isTRUE(run_eval_cv)
 )
-eval_type_list <- intersect(eval_type_list, names(allowed_eval_type_flags)[allowed_eval_type_flags])
+evaluation_type_list <- intersect(
+  configured_eval_type_list,
+  names(allowed_eval_type_flags)[allowed_eval_type_flags]
+)
+
+allowed_report_type_flags <- c(
+  TargetLayerComparison = isTRUE(run_report_target_layer_comparison),
+  OOB_manual = isTRUE(run_report_oob_manual),
+  CV = isTRUE(run_report_cv),
+  model_eval = isTRUE(run_report_model_eval)
+)
+report_type_list <- intersect(
+  configured_eval_type_list,
+  names(allowed_report_type_flags)[allowed_report_type_flags]
+)
 
 message("Effective runner stage controls:")
 message(glue::glue("  setup_project_env: {run_stage_setup_project_env}"))
@@ -200,7 +221,8 @@ message(glue::glue("  assemble_imputation: {run_stage_assemble_imputation}"))
 message(glue::glue("  evaluation: {run_stage_evaluation}"))
 message(glue::glue("  report_generation: {run_stage_report_generation}"))
 message(glue::glue("  assemble_attribute: {run_stage_assemble_attribute}"))
-message(glue::glue("  eval_type_list after runner filters: {paste(eval_type_list, collapse = ', ')}"))
+message(glue::glue("  evaluation types after runner filters: {paste(evaluation_type_list, collapse = ', ')}"))
+message(glue::glue("  report types after runner filters: {paste(report_type_list, collapse = ', ')}"))
 
 ##############################################################################
 # Do the work
@@ -279,34 +301,80 @@ for (zone_input in zones_list){
     }
   })
 
-  required_zone_objects <- c(
-    'output_name',
-    'model_path',
-    'xtable_path_model',
-    'target_dir',
-    'raw_outputs_dir',
-    'assembled_dir',
-    'eval_dir',
-    'tile_dir',
-    'params_dir'
-  )
-  missing_zone_objects <- required_zone_objects[!vapply(required_zone_objects, exists, logical(1), inherits = TRUE)]
-  if (length(missing_zone_objects) > 0) {
-    stop(glue::glue('Missing required zonal object(s) for zone {zone_input}: {paste(missing_zone_objects, collapse = ", ")}'))
-  }
+    # Pre-refactor zonal environments stored the source reference table as
+    # xtable_path. Restore the explicit name expected by current scripts.
+    tm_restore_legacy_xtable_path_source(.GlobalEnv)
 
-  if (!identical(output_name, expected_output_name)) {
-    stop(glue::glue('Zonal output_name mismatch for zone {zone_input}. Expected {expected_output_name}, found {output_name}. Set override_zonal_params <- TRUE to rebuild.'))
+    required_zone_objects <- c(
+      "output_name",
+      "model_path",
+      "model_exists_for_reuse",
+      "allow_model_artifact_overwrite",
+      "xtable_path_source",
+      "xtable_path_model",
+      "ytable_path_model",
+      "project_dir",
+      "target_dir",
+      "raw_outputs_dir",
+      "assembled_dir",
+      "eval_dir",
+      "tile_dir",
+      "params_dir"
+    )
+
+    missing_zone_objects <- required_zone_objects[!vapply(required_zone_objects, exists, logical(1), inherits = TRUE)]
+    if (length(missing_zone_objects) > 0) {
+      stop(glue::glue('Missing required zonal object(s) for zone {zone_input}: {paste(missing_zone_objects, collapse = ", ")}'))
+    }
+
+    if (!identical(output_name, expected_output_name)) {
+      stop(glue::glue("Zonal output_name mismatch for zone {zone_input}. Expected {expected_output_name}, found {output_name}. Set override_zonal_params <- TRUE to rebuild."))
+    }
+
+  model_artifact_mode <- tm_validate_model_artifact_policy(
+    reuse_model = model_exists_for_reuse,
+    model_path = model_path,
+    x_table_path_model = xtable_path_model,
+    y_table_path_model = ytable_path_model,
+    active_project_dir = project_dir,
+    allow_model_artifact_overwrite = allow_model_artifact_overwrite
+  )
+  reuse_existing_model <- model_artifact_mode %in% c(
+    "reuse_existing_tables",
+    "reuse_prepare_tables"
+  )
+  if (identical(model_artifact_mode, "reuse_prepare_tables") &&
+      !isTRUE(run_stage_model_build)) {
+    stop(glue::glue(
+      "The reused model exists, but project-local X/Y tables are missing for zone {zone_input}. Set run_stage_model_build <- TRUE to prepare the tables without rebuilding or modifying the reused model."
+    ))
+  }
+  prepare_model_artifacts_enabled <- isTRUE(run_stage_model_build) &&
+    model_artifact_mode %in% c("build", "reuse_prepare_tables")
+  build_model_skip_reason <- if (!isTRUE(run_stage_model_build)) {
+    "run_stage_model_build is FALSE."
+  } else if (identical(model_artifact_mode, "reuse_existing_tables")) {
+    glue::glue(
+      "Reusing model from {model_path} and preserving existing project-local X/Y tables; skipping model preparation stage."
+    )
+  } else {
+    "Model preparation not required."
   }
 
   run_timed_step(
     zone_input,
-    "Build imputation model",
-    isTRUE(run_stage_model_build),
-    "run_stage_model_build is FALSE.",
+    "Prepare model X/Y tables and model",
+    prepare_model_artifacts_enabled,
+    build_model_skip_reason,
     {
-      # SOURCE script 01 to build the imputation model for each zone
-      message(paste0("Building imputation model for zone: ", zone_input))
+      if (reuse_existing_model) {
+        message(paste0(
+          "Preparing project-local X/Y tables for reused model in zone: ",
+          zone_input
+        ))
+      } else {
+        message(paste0("Building imputation model for zone: ", zone_input))
+      }
       source(buildImputation_script)
     }
   )
@@ -349,7 +417,7 @@ for (zone_input in zones_list){
   run_timed_step(
     zone_input,
     "Evaluation - TargetLayerComparison",
-    isTRUE(run_stage_evaluation) && "TargetLayerComparison" %in% eval_type_list,
+    isTRUE(run_stage_evaluation) && "TargetLayerComparison" %in% evaluation_type_list,
     "run_stage_evaluation is FALSE or TargetLayerComparison not enabled.",
     {
       message("Performing target layer comparison")
@@ -360,7 +428,7 @@ for (zone_input in zones_list){
   run_timed_step(
     zone_input,
     "Evaluation - OOB_manual",
-    isTRUE(run_stage_evaluation) && "OOB_manual" %in% eval_type_list,
+    isTRUE(run_stage_evaluation) && "OOB_manual" %in% evaluation_type_list,
     "run_stage_evaluation is FALSE or OOB_manual not enabled.",
     {
       message("Performing manual OOB evaluation")
@@ -371,7 +439,7 @@ for (zone_input in zones_list){
   run_timed_step(
     zone_input,
     "Evaluation - CV",
-    isTRUE(run_stage_evaluation) && "CV" %in% eval_type_list,
+    isTRUE(run_stage_evaluation) && "CV" %in% evaluation_type_list,
     "run_stage_evaluation is FALSE or CV not enabled.",
     {
       message("Performing cross-validation")
@@ -386,13 +454,13 @@ for (zone_input in zones_list){
     "run_stage_report_generation is FALSE.",
     {
       message("Generating evaluation reports...")
-      if (length(eval_type_list) == 0) {
-        message("No evaluation types enabled after runner filters. Skipping report generation loop.")
+      if (length(report_type_list) == 0) {
+        message("No report types enabled after runner filters. Skipping report generation loop.")
       }
 
       # For each evaluation type specified
-      for (i in seq_along(eval_type_list)) {
-        eval_type_in <- eval_type_list[i]
+      for (i in seq_along(report_type_list)) {
+        eval_type_in <- report_type_list[i]
 
         message(glue::glue("Generating evaluation report for {eval_type_in}"))
         source(reportGenerator_script)
@@ -444,15 +512,20 @@ for (zone_input in zones_list){
   rm(list=setdiff(ls(), c("year_input",
                           "zones_list",
                           "eval_type_list",
+                          "configured_eval_type_list",
+                          "allowed_eval_type_flags",
+                          "evaluation_type_list",
+                          "allowed_report_type_flags",
+                          "report_type_list",
                           "runner_script_paths",
                           "restore_runner_script_paths",
+                          "tm_restore_legacy_xtable_path_source",
                           "config_script",
                           "projectInput_script",
                           "zoneInput_script",
                           "buildImputation_script",
                           "runImputation_script",
                           "assembleImputation_script",
-                          "buildRasterAttr_script",
                           "targetLayerComparison_script",
                           "OOBEvaluation_script",
                           "CV_script",
@@ -461,6 +534,7 @@ for (zone_input in zones_list){
                           "project_name",
                           "override_zonal_params",
                           "ptm_start",
+                          "pipeline_error",
                           "run_stage_setup_project_env",
                           "run_stage_setup_zonal_env",
                           "run_stage_model_build",
@@ -472,7 +546,11 @@ for (zone_input in zones_list){
                           "run_eval_target_layer_comparison",
                           "run_eval_oob_manual",
                           "run_eval_cv",
-                          "exportEvalReportStats",
+                          "run_report_cv",
+                          "run_report_target_layer_comparison",
+                          "run_report_oob_manual",
+                          "run_report_model_eval",
+                          "export_eval_report_stats",
                           "run_timestamp",
                           "timing_log",
                           "timing_output_dir",

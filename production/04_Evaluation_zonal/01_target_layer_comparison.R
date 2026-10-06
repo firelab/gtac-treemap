@@ -82,9 +82,9 @@ ras
 plot(ras,
      main = glue::glue("Raw imputed ids: Zone {zone_num}"))
 
-# X - df
+# Load the exported model X table
 #------------------------------------------#
-X_df <- read.csv(xtable_path_model)
+model_xtable <- read.csv(xtable_path_model)
 
 # Load target rasters
 #---------------------------------------#
@@ -171,7 +171,7 @@ names(id_list) <- "tm_id"
 
 # join list of ids with x table
 # create lookup table that only has IDs present in zone
-lookup <- left_join(id_list, X_df, by = "tm_id") %>%
+lookup <- left_join(id_list, model_xtable, by = "tm_id") %>%
   select(tm_id, CN, all_of(eval_vars_cat)) %>%
   mutate(across(where(is.numeric), ~na_if(., NA)))
 
