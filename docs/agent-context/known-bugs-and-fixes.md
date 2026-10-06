@@ -2,6 +2,32 @@
 
 This document tracks known bugs, gotchas, tricky edge cases, and their corresponding fixes across the GTAC Treemap repository to retain knowledge across sessions.
 
+## 2026-10-06 - Imputation Passed `"all"` as a Literal Zone
+
+- Symptoms:
+	- Zonal setup did not create `zone_output_crs`, and model preparation failed while projecting coordinates.
+	- Timing reports warned that `NAs` were introduced while coercing the zone identifier to an integer.
+- Root cause:
+	- The imputation runner iterated directly over `zones_list <- "all"` instead of expanding the sentinel to numeric zone IDs.
+	- The metadata lookup returned no row for zone `"all"`, so none of the CONUS, Alaska, or Hawaii CRS branches ran.
+- Fix implemented:
+	- The runner now resolves and validates `zones_list` before entering the zone loop.
+	- Zonal setup now canonicalizes zone IDs, requires exactly one metadata match, and rejects unsupported study areas explicitly.
+	- The runner now verifies that `zone_output_crs` and the other zone-derived objects exist before model preparation.
+- Verification:
+	- The edited runner and zonal setup scripts parse successfully and report no editor diagnostics.
+
+## 2026-10-06 - RAT Join Could Not Write to a New Version Directory
+
+- Symptoms:
+	- `06_join_rat_to_xtable.r` failed in `write.csv()` with `cannot open the connection` and `No such file or directory`.
+	- The configured `v2024/03_Raster_attributes` output directory did not yet exist.
+- Root cause:
+	- `write.csv()` creates the output file but does not create missing parent directories.
+- Fix implemented:
+	- The RAT join script now recursively creates the output directory before writing.
+	- If directory creation fails, the script stops with a clear error naming the directory.
+
 ## 2026-10-05 - Pipeline Had No Setup-Aware Dry-Run Validation
 
 - Symptoms:

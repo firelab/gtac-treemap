@@ -12,15 +12,12 @@
 # Prep zone
 #-----------------------------------------#
 # zone to run
-zone = zone_input
-zone_num <- zone
-
-# Set zone identifiers 
-cur_zone <- glue::glue('z{zone_num}') 
-cur_zone_zero <- if(zone_num < 10) {
-  glue::glue('z0{zone_num}') } else {
-    cur_zone
-  }
+zone_ids <- build_zone_ids(zone_input)
+zone_num <- zone_ids$zone_num
+zone <- zone_num
+cur_zone <- zone_ids$cur_zone
+cur_zone_zero <- zone_ids$cur_zone_zero
+rm(zone_ids)
 
 # Load zone metadata
 #----------------------------------------#
@@ -38,11 +35,19 @@ if (file.exists(zone_metadata_rds_path)) {
 required_zone_cols <- c("ZONE_NUM", "STUDY_AREA")
 validate_required_columns(LF_zone_metadata, required_zone_cols, "zone metadata")
 
-# identify which geographic area zone is in 
-study_area <- LF_zone_metadata %>%
+# identify which geographic area zone is in
+study_area_matches <- LF_zone_metadata %>%
   dplyr::filter(ZONE_NUM == zone_num) %>%
-  dplyr::select(STUDY_AREA) %>%
-  toString()
+  dplyr::pull(STUDY_AREA)
+
+if (length(study_area_matches) != 1L || is.na(study_area_matches[[1]])) {
+  stop(glue::glue(
+    "Expected exactly one zone metadata row for zone {zone_num}; found {length(study_area_matches)}."
+  ))
+}
+
+study_area <- as.character(study_area_matches[[1]])
+rm(study_area_matches)
 
 # conditionally set path to zones and projection, based on map area
 if(study_area == "CONUS") {
@@ -57,6 +62,10 @@ if(study_area == "CONUS") {
   zones_path = lf_zones_path_HI
   zone_output_crs = hi_crs
   file_pattern = study_area
+} else {
+  stop(glue::glue(
+    "Unsupported STUDY_AREA '{study_area}' for zone {zone_num}; expected CONUS, AK, or HI."
+  ))
 }
 
 

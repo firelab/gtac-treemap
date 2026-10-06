@@ -5,7 +5,7 @@ gc()
 # User inputs
 # =======================================================
 
-dry_run <- TRUE # Set to TRUE to test the runner without executing the imputation and evaluation stages.
+dry_run <- FALSE # Set to TRUE to test the runner without executing the imputation and evaluation stages.
 
 # Runner stage controls (preferred location)
 # ------------------------------------------
@@ -13,15 +13,15 @@ dry_run <- TRUE # Set to TRUE to test the runner without executing the imputatio
 run_stage_setup_project_env <- TRUE # must be enabled
 run_stage_setup_zonal_env <- TRUE # must be enabled
 run_stage_model_build <- TRUE
-run_stage_imputation <- FALSE
+run_stage_imputation <- TRUE
 run_stage_assemble_imputation <- FALSE
 run_stage_evaluation <- TRUE
 run_stage_report_generation <- TRUE
 run_stage_assemble_attribute <- FALSE
 
 # Optional evaluation sub-stage toggles.
-run_eval_target_layer_comparison <- FALSE
-run_eval_cv <- FALSE
+run_eval_target_layer_comparison <- TRUE
+run_eval_cv <- TRUE
 run_eval_oob_manual <- FALSE
 
 # Optional report sub-stage toggles. Reports use existing evaluation artifacts
@@ -248,6 +248,14 @@ if (isTRUE(run_stage_setup_project_env)) {
   stop("run_stage_setup_project_env must be TRUE for this runner. Project environment setup is required.")
 }
 
+# Normalize the user-facing "all" sentinel to validated numeric zone IDs
+# before zone IDs are used for metadata lookup, paths, or timing reports.
+zones_list <- resolve_zones_to_run(
+  zones_list,
+  arg_name = "zones_list",
+  valid_name = "LF_VALID_ZONE_NUMS"
+)
+
 # LOOP by zones 
 for (zone_input in zones_list){
   
@@ -319,7 +327,13 @@ for (zone_input in zones_list){
       "assembled_dir",
       "eval_dir",
       "tile_dir",
-      "params_dir"
+      "params_dir",
+      "zone_num",
+      "study_area",
+      "zones_path",
+      "zone_output_crs",
+      "file_pattern",
+      "evt_gp_remap_table_path"
     )
 
     missing_zone_objects <- required_zone_objects[!vapply(required_zone_objects, exists, logical(1), inherits = TRUE)]

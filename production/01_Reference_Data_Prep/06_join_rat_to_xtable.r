@@ -25,6 +25,14 @@ message("Final column names: ", paste(names(out), collapse = ", "))
 
 message("Rows without matching donor attributes: ", sum(!ids$PLT_CN %in% rat$PLT_CN))
 
+output_dir <- dirname(output_path)
+if (!dir.exists(output_dir)) {
+  dir_created <- dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+  if (!dir_created && !dir.exists(output_dir)) {
+    stop("Unable to create output directory: ", output_dir)
+  }
+}
+
 write.csv(out, output_path, row.names = FALSE, na = "")
 
 message("Output written to: ", output_path)
