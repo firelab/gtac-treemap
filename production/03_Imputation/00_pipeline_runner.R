@@ -14,7 +14,7 @@ run_stage_setup_project_env <- TRUE # must be enabled
 run_stage_setup_zonal_env <- TRUE # must be enabled
 run_stage_model_build <- TRUE
 run_stage_imputation <- TRUE
-run_stage_assemble_imputation <- FALSE
+run_stage_assemble_imputation <- TRUE
 run_stage_evaluation <- TRUE
 run_stage_report_generation <- TRUE
 run_stage_assemble_attribute <- FALSE
@@ -167,6 +167,13 @@ run_timed_step <- function(zone_id,
 write_timing_report <- function() {
   if (is.na(timing_report_path)) {
     return(invisible(NULL))
+  }
+
+  if (!dir.exists(timing_output_dir)) {
+    dir.create(timing_output_dir, recursive = TRUE, showWarnings = FALSE)
+  }
+  if (!dir.exists(timing_output_dir)) {
+    stop(glue::glue("Timing report directory is unavailable: {timing_output_dir}"))
   }
 
   write.csv(timing_log, timing_report_path, row.names = FALSE)
@@ -345,8 +352,27 @@ for (zone_input in zones_list){
       stop(glue::glue("Zonal output_name mismatch for zone {zone_input}. Expected {expected_output_name}, found {output_name}. Set override_zonal_params <- TRUE to rebuild."))
     }
 
+  interrupted_tile_manifest_path <- glue::glue(
+    "{params_dir}/{output_name}_tile_manifest.RDS"
+  )
+  resume_interrupted_imputation <- FALSE
+  if (isTRUE(run_stage_imputation) && file.exists(interrupted_tile_manifest_path)) {
+    interrupted_tile_manifest <- readRDS(interrupted_tile_manifest_path)
+    expected_resume_tiles <- interrupted_tile_manifest$expected_tile_files
+    resume_interrupted_imputation <- length(expected_resume_tiles) > 0 &&
+      any(!file.exists(expected_resume_tiles))
+  }
+  effective_model_reuse <- isTRUE(model_exists_for_reuse) ||
+    !isTRUE(run_stage_model_build) ||
+    resume_interrupted_imputation
+  if (resume_interrupted_imputation && !isTRUE(model_exists_for_reuse)) {
+    message(glue::glue(
+      "Interrupted imputation detected for zone {zone_input}; preserving its existing model and X/Y tables while missing tiles are resumed."
+    ))
+  }
+
   model_artifact_mode <- tm_validate_model_artifact_policy(
-    reuse_model = model_exists_for_reuse,
+    reuse_model = effective_model_reuse,
     model_path = model_path,
     x_table_path_model = xtable_path_model,
     y_table_path_model = ytable_path_model,
@@ -602,10 +628,23 @@ print(Sys.time() - ptm_start)
   message(conditionMessage(e))
 })
 
-write_timing_report()
+timing_report_error <- tryCatch(
+  {
+    write_timing_report()
+    NULL
+  },
+  error = function(e) {
+    message(glue::glue("Unable to write the timing report: {conditionMessage(e)}"))
+    e
+  }
+)
 
 if (!is.null(pipeline_error)) {
   message("Elapsed time before failure:")
   print(Sys.time() - ptm_start)
   stop(pipeline_error)
+}
+
+if (!is.null(timing_report_error)) {
+  stop(timing_report_error)
 }

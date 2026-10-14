@@ -171,8 +171,29 @@ model_xtable %<>%
 # joining by TM_ID will cause an error if joining with an older RAT
 rat_x <- rat %>%
   select(-TM_ID) %>%
-  right_join(model_xtable, by = "CN") %>%
-  select(c(CN, TM_ID, all_of(eval_vars_cat_cont))) %>%
+  right_join(model_xtable, by = "CN")
+
+# Prefer the configured capitalization, then try the all-uppercase field name.
+# Naming this vector with the configured names makes select() restore those names
+# (for example, SDISUM is selected and renamed to SDIsum for downstream evaluation).
+eval_var_columns <- vapply(eval_vars_cat_cont, function(var_name) {
+  candidates <- c(var_name, toupper(var_name))
+  match_index <- match(TRUE, candidates %in% names(rat_x))
+  if (is.na(match_index)) NA_character_ else candidates[[match_index]]
+}, character(1), USE.NAMES = FALSE)
+
+missing_eval_vars <- eval_vars_cat_cont[is.na(eval_var_columns)]
+if (length(missing_eval_vars) > 0) {
+  stop(
+    "Cross-validation variables were not found using their configured or uppercase names: ",
+    paste(missing_eval_vars, collapse = ", ")
+  )
+}
+
+names(eval_var_columns) <- eval_vars_cat_cont
+
+rat_x %<>%
+  select(CN, TM_ID, all_of(eval_var_columns)) %>%
   # filter to plots with values
   #filter(!is.na(BALIVE)) %>%
   arrange(TM_ID)
@@ -248,7 +269,6 @@ tm_write_provenance(cv_design, cv_design_path)
 cv <- data.frame()
 
 for (i in seq_along(folds)) {
-  
   # for testing
   #i = 1
   print(glue::glue("working on fold {i}"))

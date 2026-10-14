@@ -4,12 +4,11 @@
 # 1. RUN SPECIFICATIONS
 #-----------------------------------------#
 year_input <- 2024
-zones_list <- "all" # set to "all" or a vector of zone numbers (e.g., c(1, 2, 3)) to run. If "all", will run all zones in the project.
-#zones_list <- c(1)
+zones_list <- c(2) 
 eval_type_list <- c("TargetLayerComparison", "CV")
 
 export_eval_report_stats <- TRUE
-override_zonal_params <- TRUE
+override_zonal_params <- FALSE 
 
 # 2. PROJECT INPUTS
 #-----------------------------------------#
@@ -22,13 +21,21 @@ ref_data_version <- "v2024"
 # 3. MODEL SPECIFICATIONS
 #-----------------------------------------#
 model_year <- 2024
-model_version <- "2024_Production"
-model_version_name <- "2024_Production"
+model_version <- NA # if NA, will use project name as default model version
+model_version_name <- NA # if NA, will use project name as default model version name
 model_path <- NA # If NA, will use the default model path based on model_year and model_version_name. If a path is provided, will use that path instead of the default path.
 model_exists_for_reuse <- FALSE # TRUE uses the older model as read-only but prepares X/Y tables under this project. FALSE builds a new model and tables under this project.
 allow_model_artifact_overwrite <- FALSE # Safety guard. Keep FALSE for production. New model builds must use unused paths in the active project; reused model artifacts are never rebuilt.
 model_set_seed <- TRUE # TRUE or FALSE; if TRUE, will set a seed for reproducibility of the model build step. If FALSE, will not set a seed and will produce a different model each time the model build step is run.
 model_seed_value <- 56789 # Model seed value if model_set_seed is TRUE. If model_set_seed is FALSE, this value will be ignored.
+
+if (is.na(model_version)) {
+    model_version <- project_name
+}
+
+if (is.na(model_version_name)) {
+    model_version_name <- project_name
+}
 
 # 4. GEOSPATIAL & VARIABLES
 #-----------------------------------------#

@@ -163,7 +163,6 @@ write.csv(skim_out, glue::glue("{raw_outputs_dir}/model_eval/{cur_zone_zero}_xta
 X_df <- plot_df %>% dplyr::select(all_of(xvars))
 row.names(X_df) <- plot_df$tm_id
 
-
 # Create Y table, aka response variables
 Y_df <- plot_df %>% dplyr::select(all_of(yvars))
 row.names(Y_df) <- plot_df$tm_id

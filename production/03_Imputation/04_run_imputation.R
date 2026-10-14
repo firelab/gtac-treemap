@@ -4,7 +4,7 @@
 
 # Updated script written by Lila Leatherman (Lila.Leatherman@usda.gov) and Scott Zimmer
 
-# Last updated: 3/16/26
+# Last updated: 10/12/26
 
 # This script accomplishes the following tasks: 
 # - Run imputation over provided input area and target rasters
@@ -29,6 +29,9 @@ tile_size <- 2000
 # if NA, defaults to all tiles in list
 #----------------------------------------#
 which_tiles <- NA
+resume_existing_tiles <- TRUE
+tile_write_attempts <- 3
+tile_write_retry_seconds <- 10
 
 ####################################################################
 # Load data
@@ -197,7 +200,53 @@ if (length(invalid_tiles) > 0) {
   ))
 }
 
+if (!dir.exists(tile_dir)) {
+  dir.create(tile_dir, recursive = TRUE, showWarnings = FALSE)
+}
+if (!dir.exists(tile_dir)) {
+  stop(glue::glue("ERROR: Imputation tile output directory is unavailable: {tile_dir}"))
+}
+
+tile_output_paths <- file.path(
+  tile_dir,
+  glue::glue("{output_name}_tile{seq_len(n_tiles)}.tif")
+)
 tile_manifest_path <- glue::glue("{params_dir}/{output_name}_tile_manifest.RDS")
+compatible_manifest_exists <- FALSE
+
+if (isTRUE(resume_existing_tiles) && file.exists(tile_manifest_path)) {
+  previous_manifest <- readRDS(tile_manifest_path)
+  manifest_fields <- c("zone_num", "output_name", "tile_size", "n_tiles")
+  incompatible_fields <- manifest_fields[!vapply(
+    manifest_fields,
+    function(field) identical(previous_manifest[[field]], get(field)),
+    logical(1)
+  )]
+  if (length(incompatible_fields) > 0) {
+    stop(glue::glue(
+      "ERROR: Existing tile manifest is incompatible with this run ({paste(incompatible_fields, collapse = ', ')}): {tile_manifest_path}"
+    ))
+  }
+  compatible_manifest_exists <- TRUE
+}
+
+is_readable_tile <- function(path) {
+  if (!file.exists(path) || is.na(file.info(path)$size) || file.info(path)$size <= 0) {
+    return(FALSE)
+  }
+
+  tryCatch({
+    candidate <- terra::rast(path)
+    nlyr(candidate) == 1 && ncell(candidate) > 0
+  }, error = function(e) FALSE)
+}
+
+completed_tiles <- integer()
+if (isTRUE(resume_existing_tiles) && compatible_manifest_exists) {
+  completed_tiles <- which(vapply(tile_output_paths, is_readable_tile, logical(1)))
+}
+tiles_to_run <- setdiff(sort(unique(as.integer(which_tiles))), completed_tiles)
+
 tile_manifest <- list(
   zone_num = zone_num,
   output_name = output_name,
@@ -205,58 +254,119 @@ tile_manifest <- list(
   tile_size = tile_size,
   n_tiles = n_tiles,
   which_tiles = sort(unique(as.integer(which_tiles))),
-  expected_tile_files = glue::glue("{tile_dir}{output_name}_tile{sort(unique(as.integer(which_tiles)))}.tif"),
+  tiles_to_run = tiles_to_run,
+  completed_tiles_at_start = completed_tiles,
+  expected_tile_files = tile_output_paths,
   created_at = as.character(Sys.time())
 )
 saveRDS(tile_manifest, tile_manifest_path)
 message(glue::glue("Saved imputation tile manifest: {tile_manifest_path}"))
 
+if (length(completed_tiles) > 0) {
+  message(glue::glue(
+    "Resuming imputation: preserving {length(completed_tiles)} readable existing tile(s)."
+  ))
+}
+
 
 # Set up parallel processing
 # ---------------------------------------------------------- #
-message("  Setting up parallel processing...")
+write_tile_atomic <- function(tile_out, final_path, tile_number) {
+  last_error <- NULL
 
-# set up dopar
-cl <- parallel::makeCluster(ncores)
-backend <- tryCatch(
-  {
-    doParallel::registerDoParallel(cl)
-    "doParallel"
-  },
-  error = function(e) {
-    message("doParallel registration failed; falling back to doSNOW.")
-    doSNOW::registerDoSNOW(cl)
-    "doSNOW"
+  for (attempt in seq_len(tile_write_attempts)) {
+    partial_path <- file.path(
+      dirname(final_path),
+      glue::glue(".{tools::file_path_sans_ext(basename(final_path))}_partial_{Sys.getpid()}.tif")
+    )
+    unlink(partial_path)
+
+    write_succeeded <- tryCatch({
+      if (!dir.exists(dirname(final_path))) {
+        dir.create(dirname(final_path), recursive = TRUE, showWarnings = FALSE)
+      }
+      if (!dir.exists(dirname(final_path))) {
+        stop(glue::glue("output directory is unavailable: {dirname(final_path)}"))
+      }
+
+      terra::writeRaster(
+        tile_out,
+        filename = partial_path,
+        datatype = "INT4U",
+        overwrite = TRUE
+      )
+      if (!is_readable_tile(partial_path)) {
+        stop("temporary tile could not be reopened after writing")
+      }
+      if (file.exists(final_path) && !file.remove(final_path)) {
+        stop("existing invalid tile could not be removed")
+      }
+      if (!file.rename(partial_path, final_path)) {
+        stop("temporary tile could not be renamed to its final filename")
+      }
+      TRUE
+    }, error = function(e) {
+      last_error <<- e
+      FALSE
+    }, finally = {
+      if (file.exists(partial_path)) {
+        unlink(partial_path)
+      }
+    })
+
+    if (write_succeeded) {
+      return(invisible(final_path))
+    }
+    if (attempt < tile_write_attempts) {
+      message(glue::glue(
+        "Tile {tile_number} write attempt {attempt} of {tile_write_attempts} failed: {conditionMessage(last_error)}. Retrying in {tile_write_retry_seconds} seconds..."
+      ))
+      Sys.sleep(tile_write_retry_seconds)
+    }
   }
-)
 
-message(glue::glue("Using parallel backend: {backend}"))
+  stop(glue::glue(
+    "Failed to write tile {tile_number} after {tile_write_attempts} attempts to {final_path}: {conditionMessage(last_error)}"
+  ))
+}
 
+run_tile_imputation <- function() {
+  if (length(tiles_to_run) == 0) {
+    message("All requested imputation tiles already exist and are readable; no tiles need to run.")
+    return(invisible(NULL))
+  }
 
-# load packages to each cluster
-parallel::clusterCall(cl, function() {
-  library(yaImpute)
-  library(randomForest)
-})
+  message("  Setting up parallel processing...")
+  cl <- parallel::makeCluster(ncores)
+  on.exit({
+    try(parallel::stopCluster(cl), silent = TRUE)
+    foreach::registerDoSEQ()
+  }, add = TRUE)
 
+  backend <- tryCatch(
+    {
+      doParallel::registerDoParallel(cl)
+      "doParallel"
+    },
+    error = function(e) {
+      message("doParallel registration failed; falling back to doSNOW.")
+      doSNOW::registerDoSNOW(cl)
+      "doSNOW"
+    }
+  )
+  message(glue::glue("Using parallel backend: {backend}"))
 
-# Export yai and impute_row function to each node. Doing this in the initial setup saves a ton of time
-parallel::clusterExport(cl, varlist = c("yai", "impute_row_optimize"))
+  parallel::clusterCall(cl, function() {
+    library(yaImpute)
+    library(randomForest)
+  })
+  parallel::clusterExport(cl, varlist = c("yai", "impute_row_optimize"))
 
+  message(glue::glue(
+    "Total tiles: {n_tiles}. Running {length(tiles_to_run)} tile(s), {min(tiles_to_run)} to {max(tiles_to_run)}!"
+  ))
 
-
-##################################################################################
-# Apply imputation over tiles
-##################################################################################
-
-rm(rs2) # remove input raster to save some space
-gc()
-
-# run imputation 
-message(glue::glue("Total tiles: {n_tiles}. Running over tiles {min(which_tiles)}
-                 to {max(which_tiles)}!"))
-
-for (j in which_tiles) {
+for (j in tiles_to_run) {
   
   #j <- 1 # for test
   
@@ -344,10 +454,7 @@ for (j in which_tiles) {
   #      main = glue::glue('Zone {zone_num} ; tile {j} of {n_tiles}'))
 
   # export
-  terra::writeRaster(tile_out,
-                     filename = glue::glue("{raw_outputs_dir}/raster/tiles/{output_name}_tile{j}.tif"),
-                     datatype = "INT4U",
-                     overwrite = TRUE)
+  write_tile_atomic(tile_out, tile_output_paths[j], j)
 
   # Remove objects
   rm(mout_list)
@@ -360,8 +467,21 @@ for (j in which_tiles) {
 
 }
 
-stopCluster(cl)
+  invisible(NULL)
+}
+
+##################################################################################
+# Apply imputation over tiles
+##################################################################################
+
+rm(rs2) # remove input raster to save some space
+gc()
+
+run_tile_imputation()
 
 message(glue::glue("Done with zone {zone_num}!"))
 
-rm(f, cl, p, agg, yai, ras, tile_out, mout, mout_list, mat_df, ext_r, ncol_r, nrow_r, j)
+rm(list = intersect(
+  c("p", "agg", "yai", "ras", "tile_out", "mout", "mout_list", "mat_df", "ext_r", "ncol_r", "nrow_r", "j"),
+  ls()
+))

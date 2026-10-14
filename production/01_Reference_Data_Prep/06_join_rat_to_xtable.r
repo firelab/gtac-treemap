@@ -18,8 +18,13 @@ stopifnot(!anyDuplicated(rat$PLT_CN))
 
 out <- dplyr::left_join(ids, rat, by = "PLT_CN")
 
-# all col names should be in upper case
+# Standardize names while preserving the canonical mixed-case SDIsum attribute.
 names(out) <- toupper(names(out))
+if (anyDuplicated(names(out))) {
+  stop("Uppercasing produced duplicate RAT column names: ",
+       paste(unique(names(out)[duplicated(names(out))]), collapse = ", "))
+}
+names(out)[names(out) == "SDISUM"] <- "SDIsum"
 
 message("Final column names: ", paste(names(out), collapse = ", "))
 

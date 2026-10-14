@@ -2,6 +2,56 @@
 
 This document tracks known bugs, gotchas, tricky edge cases, and their corresponding fixes across the GTAC Treemap repository to retain knowledge across sessions.
 
+## 2026-10-14 - Installing the R `pandoc` Package Did Not Provide Pandoc to `rmarkdown`
+
+- Symptoms:
+	- Report rendering failed with `pandoc version 2.8 or higher is required and was not found`.
+	- Running `install.packages("pandoc")` reported that the package was in use and would not be installed.
+- Root cause:
+	- `rmarkdown` requires the external Pandoc executable; installing or updating the R package named `pandoc` does not satisfy that requirement.
+	- Neither Pandoc nor Quarto was available on `PATH`, and no bundled RStudio Pandoc executable was present in the standard installation locations.
+- Fix implemented:
+	- Installed the official Pandoc 3.12.1 portable Windows release under `%LOCALAPPDATA%\Pandoc\pandoc-3.12.1` and added that directory to the user `PATH`.
+	- The portable release was used because the existing `winget` package record was stale and its MSI upgrade exited with code 1602 after cancellation.
+	- Verified in a fresh R process that `rmarkdown::pandoc_available("2.8")` returned `TRUE` and `rmarkdown::pandoc_version()` returned `3.12.1`.
+- Follow-up:
+	- Restart VS Code, terminals, and active R sessions after changing `PATH` so they inherit the new environment.
+	- Prefer an existing RStudio/Quarto-bundled Pandoc when available; otherwise install the official Pandoc executable rather than the similarly named R package.
+
+## 2026-10-13 - Cross-Validation Failed Because RAT Uppercased `SDIsum`
+
+- Symptoms:
+	- Imputation and target-layer comparison completed, but cross-validation failed in `all_of(eval_vars_cat_cont)` because `SDIsum` did not exist.
+	- The failure appeared only after the expensive imputation stages had run.
+- Root cause:
+	- The 2024 RAT builder converted every column name to uppercase, changing the canonical `SDIsum` attribute to `SDISUM`.
+	- `load_RAT()` did not restore the canonical spelling, while `attributevars` and downstream evaluation/assembly scripts strictly requested `SDIsum`.
+- Fix implemented:
+	- `load_RAT()` now normalizes `SDISUM` to `SDIsum` and rejects ambiguous RATs containing both spellings.
+	- The RAT builder now preserves `SDIsum` as an explicit exception after standardizing other column names and rejects case-induced duplicate names.
+	- Cross-validation and zonal report generation resolve each configured evaluation variable by first trying its canonical spelling and then its uppercase spelling, renaming selected columns back to the configured names for downstream code.
+- Recovery:
+	- Retain completed imputation outputs. Rerun cross-validation and subsequent report/attribute stages against the existing RAT; rebuilding the model or imputation raster is not required.
+
+## 2026-10-12 - Transient NAS Outage Stopped Imputation and Masked the Original Error
+
+- Symptoms:
+	- Imputation completed tiles 1-30, then tile 31 failed with `[writeRaster] path does not exist`.
+	- The runner subsequently failed in `file(file, ifelse(append, "a", "w"))` while trying to write its timing report.
+	- Parallel workers could remain alive after the tile failure.
+- Root cause:
+	- The UNC output directory became temporarily unavailable during the long-running tile loop.
+	- The timing report used the same unavailable project share and was written outside the runner's pipeline error handler, masking the original Terra condition.
+	- Cluster shutdown only occurred on the normal success path.
+- Fix implemented:
+	- Tile runs now preserve readable existing outputs and keep the manifest's complete expected tile set, allowing an interrupted run to resume only missing tiles.
+	- The runner recognizes a manifest with missing tiles and preserves that zone's completed model and X/Y artifacts, while later unstarted zones still build normally.
+	- Tile writes use the canonical `tile_dir`, retry bounded transient failures, write to a temporary file, validate it, and rename it atomically.
+	- Parallel workers are stopped and the foreach backend is reset on success or failure.
+	- Timing-report failures are reported as secondary diagnostics and no longer replace the original pipeline error.
+- Recovery:
+	- Rerun the normal pipeline after the share is available. Readable tiles 1-30 are preserved and processing resumes with tile 31.
+
 ## 2026-10-06 - Imputation Passed `"all"` as a Literal Zone
 
 - Symptoms:

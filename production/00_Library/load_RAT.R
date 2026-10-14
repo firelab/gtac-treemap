@@ -86,6 +86,16 @@ load_RAT <- function(rat_path, CN_column, ID_column, round_dig = 4)  {
   if("Value" %in% names(rat)) {
     rat$Value <- NULL
   }
+
+  if(all(c("SDISUM", "SDIsum") %in% names(rat))) {
+    stop("RAT contains both SDISUM and SDIsum; cannot determine the canonical SDIsum column.")
+  }
+
+  if("SDISUM" %in% names(rat)) {
+    rat %<>%
+      # restore the canonical mixed-case name used by attributevars
+      dplyr::rename("SDIsum" = SDISUM)
+  }
   
   if("SDIPCT_RMR" %in% names(rat)) {
     rat %<>%
