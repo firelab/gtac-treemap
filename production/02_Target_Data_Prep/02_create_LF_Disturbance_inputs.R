@@ -45,9 +45,6 @@ targetDataProjectInputs(year_input = year_input,
                         home_dir = home_dir,
                         data_dir = data_dir)
 
-# 5) Identify zones to run based on inputs
-zones_list <- resolve_zones_to_run(zones_to_run)
-
 # CRS target for gated reprojection and QA checks
 target_crs <- output_crs
 
@@ -151,7 +148,12 @@ na_value_code_rcl <- cbind(c(NAValue, NAValue_code))
 # Prep Landfire Disturbance - by zone
 ####################################################
 
-for(zone_input in zones_list){
+# Resolve immediately before the loop so an interactive session cannot reuse a
+# stale `zones_list` created by another script or an earlier partial run.
+disturbance_zones <- resolve_zones_to_run(zones_to_run)
+message(glue::glue("Disturbance zones to process: {toString(disturbance_zones)}"))
+
+for(zone_input in disturbance_zones){
   
   zone_num = zone_input
   
