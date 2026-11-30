@@ -24,10 +24,29 @@ check_crs_version = function(crs_version) {
   }
 }
 
-load_zones = function(study_area = "CONUS") {
+#' Load Landfire zone boundaries and metadata
+#'
+#' @examples
+#' \dontrun{
+#' source("production/00_Library/load_zones_and_prjs.R")
+#'
+#' conus_zones <- load_zones(study_area = "CONUS", output_format = "terra")
+#' names(conus_zones)
+#' class(conus_zones$lf_zones)
+#' head(conus_zones$zone_metadata)
+#'
+#' conus_zones_sf <- load_zones(study_area = "CONUS", output_format = "sf")
+#' class(conus_zones_sf$lf_zones)
+#' }
+load_zones = function(study_area = "CONUS", output_format = "terra") {
 
     # Check that study area is valid
     check_study_area(study_area)
+
+    # Check that output format is valid
+    if (!output_format %in% c("terra", "sf")) {
+        stop("Invalid output_format. Choose 'terra' or 'sf'.")
+    }
     
     # Get the root directory of the repository
     repo_root <- get_repo_root()
@@ -49,6 +68,9 @@ load_zones = function(study_area = "CONUS") {
                             )
 
     lf_zones <- sf::st_read(lf_zones_path, quiet = TRUE)
+    if (output_format == "terra") {
+        lf_zones <- terra::vect(lf_zones)
+    }
     zone_metadata = readr::read_csv(zone_metadata_path, show_col_types = FALSE)
 
     return(list(
@@ -62,6 +84,18 @@ load_zones = function(study_area = "CONUS") {
 }
 
 
+#' Load a TreeMap or Landfire coordinate reference system
+#'
+#' @examples
+#' \dontrun{
+#' source("production/00_Library/load_zones_and_prjs.R")
+#'
+#' conus_crs <- load_crs(study_area = "CONUS", crs_version = 240)
+#' alaska_crs <- load_crs(study_area = "AK", crs_version = 240)
+#'
+#' conus_crs
+#' alaska_crs
+#' }
 load_crs = function(study_area = "CONUS", crs_version = 240) {
   
   repo_root <- get_repo_root()

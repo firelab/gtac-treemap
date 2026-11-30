@@ -13,10 +13,17 @@
 targetDataZonalInputs <- function(zone_input,
                                   aoi_name = NA,
                                   aoi_path = NA,
+                                  zone_metadata = NULL,
                                   zone_metadata_rds_path = NULL, 
                                   target_dir_mask = NULL, 
                                   tmp_dir = NULL  
                                   ) {
+
+  zone_metadata <- resolve_required_input(
+    value = zone_metadata,
+    arg_name = "zone_metadata",
+    caller_name = "targetDataZonalInputs"
+  )
 
   zone_metadata_rds_path <- resolve_required_input(
     value = zone_metadata_rds_path,
@@ -55,11 +62,11 @@ targetDataZonalInputs <- function(zone_input,
   # Load zone metadata
   #----------------------------------------#
 
-  LF_zone_metadata <- read_csv_with_rds_cache(
-    csv_path = zone_metadata_path,
-    rds_path = zone_metadata_rds_path,
-    required_cols = c("ZONE_NUM", "STUDY_AREA"),
-    object_name = "zone metadata"
+  LF_zone_metadata <- zone_metadata
+  validate_required_columns(
+    LF_zone_metadata,
+    c("ZONE_NUM", "STUDY_AREA"),
+    "zone metadata"
   )
   
   # identify which geographic area zone is in 

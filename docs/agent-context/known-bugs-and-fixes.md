@@ -2,21 +2,27 @@
 
 This document tracks known bugs, gotchas, tricky edge cases, and their corresponding fixes across the GTAC Treemap repository to retain knowledge across sessions.
 
-## 2026-11-30 - Shared Zone and CRS Loaders Were Not Integrated and Could Not Load CRS Resources
+## 2026-11-30 - Shared Zone and CRS Loaders Were Not Fully Integrated and Could Not Load CRS Resources
 
 - Symptoms:
 	- Target-data project setup still duplicated repository zone-path and CRS-selection logic instead of using the shared loaders.
+	- Imputation project/zonal setup still loaded zone metadata and selected legacy NAS shapefiles independently.
+	- Zonal report generation directly reopened the zone path saved in parameter files, allowing old zone geometry to persist into new reports.
 	- `load_crs()` referenced an undefined `LF_version` value when selecting the CONUS projection.
 	- Passing projection-file or GeoPackage paths directly to `terra::crs()` produced `[rast] empty srs` for the repository resources.
 - Root cause:
-	- The new helper functions had not yet replaced the legacy setup block and treated resource paths as CRS objects.
+	- The new helper functions had not yet replaced all primary production setup and reporting blocks and treated resource paths as CRS objects.
 - Fix implemented:
 	- `targetDataProjectInputs()` now obtains the selected zone path, metadata paths, and output CRS from `load_zones()` and `load_crs()`.
+	- Target-data zonal setup now reuses the metadata object returned by `load_zones()` rather than independently reading the CSV/RDS cache.
+	- Imputation project setup now obtains all study-area zone paths and metadata from `load_zones()`; zonal setup resolves the current study area's boundary object and path through the same loader.
+	- Imputation zonal setup retains a centralized-loader fallback for saved project environments created before the in-memory metadata object was added.
+	- Zonal reports now call `load_zones()` so current repository geometry is used even when an older parameter file contains a legacy `zones_path`.
 	- `load_crs()` now validates both inputs, selects projection files from `crs_version`, reads CONUS WKT text explicitly, and extracts Alaska/Hawaii CRS values from loaded vector datasets.
 	- `load_zones()` now returns its selected resource paths and points the RDS metadata path to the repository's `data/tabular` resource.
 - Verification:
-	- Both modified R files parse successfully.
-	- Repository-backed smoke tests passed for zone resources and all three study-area CRS branches.
+	- All modified primary production R scripts parse successfully with R 4.6.0 and report no editor diagnostics.
+	- Repository-backed smoke tests passed for all three study-area zone resources and CRS branches.
 	- A temporary-directory integration test confirmed that target project setup exports the shared resource paths and a non-empty output CRS.
 
 ## 2026-10-14 - Installing the R `pandoc` Package Did Not Provide Pandoc to `rmarkdown`

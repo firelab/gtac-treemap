@@ -32,25 +32,15 @@ xtable_dir <- glue::glue("{home_dir}/03_Outputs/06_Reference_Data/{ref_data_vers
 #rat_path <- glue::glue("{home_dir}/01_Data/01_TreeMap2016_RDA/RDS-2021-0074_Data/Data/TreeMap2016.tif")
 rat_path <- glue::glue("{home_dir}/03_Outputs/06_Reference_Data/v{year}/03_Raster_attributes/TM{year}_RAT_tmid.csv")
 
-# path to zone metadata
-zone_metadata_path <- glue::glue('{home_dir}/01_Data/02_Landfire/metadata/LF_zones_all_byStudyArea.csv')
-zone_metadata_rds_path <- glue::glue('{home_dir}/01_Data/02_Landfire/metadata/LF_zones_all_byStudyArea.rds')
+# Load repository-managed zone metadata and paths.
+zone_inputs_CONUS <- load_zones(study_area = "CONUS")
+zone_inputs_AK <- load_zones(study_area = "AK")
+zone_inputs_HI <- load_zones(study_area = "HI")
 
-# Build zone metadata RDS from CSV when needed so downstream zonal setup avoids
-# repeated parser/encoding issues on shared storage.
-if (!file.exists(zone_metadata_rds_path)) {
-  if (!file.exists(zone_metadata_path)) {
-    stop(glue::glue(
-      "Zone metadata not found as either RDS or CSV. RDS: {zone_metadata_rds_path} ; CSV: {zone_metadata_path}"
-    ))
-  }
-
-  message(glue::glue("Zone metadata RDS not found. Building: {zone_metadata_rds_path}"))
-  zone_metadata_preflight <- read_resilient_csv(zone_metadata_path)
-  validate_required_columns(zone_metadata_preflight, c("ZONE_NUM", "STUDY_AREA"), "zone metadata")
-  saveRDS(zone_metadata_preflight, zone_metadata_rds_path)
-  rm(zone_metadata_preflight)
-}
+zone_metadata <- zone_inputs_CONUS$zone_metadata
+validate_required_columns(zone_metadata, c("ZONE_NUM", "STUDY_AREA"), "zone metadata")
+zone_metadata_path <- zone_inputs_CONUS$zone_metadata_path
+zone_metadata_rds_path <- zone_inputs_CONUS$zone_metadata_rds_path
 
 # Analysis settings
 #----------------------------------------------------------------#
@@ -73,10 +63,12 @@ data_dir <- glue::glue("{home_dir}/01_Data/")
 
 project_dir <- glue::glue('{home_dir}/03_Outputs/07_Projects/{year}/{project_name}/')
 
-# set paths to landfire vector data
-lf_zones_path_CONUS <- glue::glue('{data_dir}/02_Landfire/LF_zones/Landfire_zones/refreshGeoAreas_041210.shp')
-lf_zones_path_AK <- glue::glue('{data_dir}/02_Landfire/LF_zones/Landfire_zones/alaska_mapzones.shp')
-lf_zones_path_HI <- glue::glue('{data_dir}/02_Landfire/LF_zones/Landfire_zones/hawaii_mapzones.shp')
+# Set paths to repository-managed Landfire vector data.
+lf_zones_path_CONUS <- zone_inputs_CONUS$lf_zones_path
+lf_zones_path_AK <- zone_inputs_AK$lf_zones_path
+lf_zones_path_HI <- zone_inputs_HI$lf_zones_path
+
+rm(zone_inputs_CONUS, zone_inputs_AK, zone_inputs_HI)
 
 
 # Directory where target rasters live

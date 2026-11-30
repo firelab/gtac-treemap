@@ -89,7 +89,7 @@ zonal_evt_gp_reclass <- read_resilient_csv(zonal_evt_gp_reclass_path)
 lf_raster<- terra::rast(evc_path)
 
 # Load the landfire zones 
-lf_zones <- terra::vect(lf_zones_path)
+lf_zones <- load_zones(study_area = study_area)$lf_zones
 
 # Reproject the landfire zones to match the lf raster
 lf_zones<- terra::project(lf_zones, lf_raster)
@@ -158,26 +158,28 @@ evt_gps_na <- c(
 # Crop and mask layers to each landfire zone---
 ######################################################################## 
 
+source("production/00_Library/crop_to_lf_zone.R")
+
 for (zone_input in zones_list){
+  zone_input = 1
   
   print(glue::glue('working on target veg and topo data for zone {zone_input}'))
   
   targetDataZonalInputs(zone_input)
   
-  lf_zone<- lf_zones[lf_zones$ZONE_NUM == zone_input,]
-  
   message("cropping, masking, and processing layers")
+  lf_zone = lf_zones[lf_zones$ZONE_NUM == zone_input, ]
   
   # EVC and EVT GP prep
   ########################################################################
   
   # Crop and Reclassify EVC to forested areas
-  evc_zone<- terra::classify(terra::crop(evc, lf_zone, mask = TRUE),
+  evc_zone <- terra::classify(terra::crop(evc, lf_zone, mask = TRUE),
                              evc_forest_codes_mat, right = NA)
   
   # Crop EVT, mask by EVC, Reclassify to EVT_GP, and Reclassify some gps to NA
   evt_gp_zone <- terra::classify(
-    terra::classify(terra::crop(evt, evc_zone, mask = TRUE),evt_levels),
+    terra::classify(terra::crop(evt, lf_zone, mask = TRUE),evt_levels),
     cbind(evt_gps_na, NA))
   
   # Then reclassify further groups if necessary in this zone

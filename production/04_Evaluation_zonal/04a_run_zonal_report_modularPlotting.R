@@ -204,8 +204,9 @@ cms_all <- readRDS(cms_path)
 # Load Landfire Zones
 #------------------------------------------#
 
-# load LF zone data
-LF_zones <- terra::vect(zones_path)
+# Load current repository-managed LF zone data. This also keeps standalone
+# reports from relying on a legacy zone path saved in an older parameter file.
+LF_zones <- load_zones(study_area = study_area)$lf_zones
 
 # select single LF zone
 zone <- terra::subset(LF_zones, LF_zones$ZONE_NUM == zone_num)

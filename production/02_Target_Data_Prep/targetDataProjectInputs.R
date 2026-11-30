@@ -157,6 +157,7 @@ targetDataProjectInputs <- function(year_input,
 
   zone_inputs <- load_zones(study_area = study_area)
 
+  zone_metadata <<- zone_inputs$zone_metadata
   lf_zones_path <<- zone_inputs$lf_zones_path
   zone_metadata_path <<- zone_inputs$zone_metadata_path
   zone_metadata_rds_path <<- zone_inputs$zone_metadata_rds_path

@@ -22,13 +22,11 @@ rm(zone_ids)
 # Load zone metadata
 #----------------------------------------#
 
-# Prefer RDS for stable production reads; build from CSV only as fallback.
-if (file.exists(zone_metadata_rds_path)) {
-  LF_zone_metadata <- readRDS(zone_metadata_rds_path)
+if (exists("zone_metadata", inherits = TRUE)) {
+  LF_zone_metadata <- zone_metadata
 } else {
-  LF_zone_metadata <- read_resilient_csv(zone_metadata_path)
-  saveRDS(LF_zone_metadata, zone_metadata_rds_path)
-  message(glue::glue("Created zone metadata RDS fallback at {zone_metadata_rds_path}"))
+  # Existing saved project environments may predate the centralized loader.
+  LF_zone_metadata <- load_zones(study_area = "CONUS")$zone_metadata
 }
 
 # helpful check to ensure that zone metadata has the required columns
@@ -49,17 +47,20 @@ if (length(study_area_matches) != 1L || is.na(study_area_matches[[1]])) {
 study_area <- as.character(study_area_matches[[1]])
 rm(study_area_matches)
 
-# conditionally set path to zones and projection, based on map area
+# Load repository-managed zone boundaries for the selected study area.
+zone_inputs <- load_zones(study_area = study_area)
+LF_zones <- zone_inputs$lf_zones
+zones_path <- zone_inputs$lf_zones_path
+rm(zone_inputs)
+
+# Conditionally set projection and file pattern based on map area.
 if(study_area == "CONUS") {
-  zones_path = lf_zones_path_CONUS
   zone_output_crs = default_crs
   file_pattern = "US"
 } else if(study_area == "AK") {
-  zones_path = lf_zones_path_AK
   zone_output_crs = ak_crs
   file_pattern = study_area
 } else if(study_area == "HI") {
-  zones_path = lf_zones_path_HI
   zone_output_crs = hi_crs
   file_pattern = study_area
 } else {

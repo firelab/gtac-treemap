@@ -162,7 +162,7 @@ xtable <- read.csv("//166.2.126.25/TreeMap/03_Outputs/07_Projects/2016_GTAC_Test
     # bind to outputs from other forests
     oob_preds =if (is.null(oob_preds)) pred_ref_oob else cbind(oob_preds, pred_ref_oob)
   
-    }
+    
   
   return(oob_preds)
   
