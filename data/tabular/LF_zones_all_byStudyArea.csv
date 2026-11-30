@@ -1,0 +1,82 @@
+﻿ZONE_NUM,ZONE_NAME,STUDY_AREA
+67,North Slope,AK
+68,Northwest,AK
+69,Brooks Range,AK
+70,Upper Yukon,AK
+71,Koyukuk,AK
+72,Yukon Delta,AK
+73,Lower Yukon,AK
+74,Tanana,AK
+75,Cook Inlet,AK
+76,Southwest,AK
+77,Prince William,AK
+78,Southeast,AK
+80,Southwest,AK
+1,Northern Cascades,CONUS
+2,Oregon Coastal Range,CONUS
+3,Northern California Coastal Range,CONUS
+4,Southern California Coastal Range,CONUS
+5,California Central Valley,CONUS
+6,Sierra Nevada Mountain Range,CONUS
+7,Cascade Mountain Range,CONUS
+8,Grande Coulee Basin of the Coumbia Plateau,CONUS
+9,Blue Mountain Region of the Columbia Plateau,CONUS
+10,Northwestern Rocky Mountains,CONUS
+12,Western Great Basin,CONUS
+13,Death Valley Basin,CONUS
+14,Sonoran Desert,CONUS
+15,Mogollon Rim,CONUS
+16,Utah High Plateaus,CONUS
+17,Eastern Great Basin,CONUS
+18,Snake River Plain,CONUS
+19,Northern Rocky Mountains,CONUS
+20,Missouri River Plateau,CONUS
+21,Middle Rocky Mountains,CONUS
+22,Wyoming Basin,CONUS
+23,Colorado Plateau,CONUS
+24,Navajo Plateau,CONUS
+25,Rio Grande Basin,CONUS
+26,Chihuahuan Desert,CONUS
+27,Great Plains Tablelands,CONUS
+28,Southern Rocky Mountains,CONUS
+29,Wyoming Highlands,CONUS
+30,Northwestern Great Plains,CONUS
+31,Sandhills,CONUS
+32,Southeastern Great Plains,CONUS
+33,Western Great Plains,CONUS
+34,Southern Great Plains,CONUS
+35,Edwards Plateau,CONUS
+36,Western Gulf Plains,CONUS
+37,Ouachita Hills,CONUS
+38,Eastern Great Plains,CONUS
+39,Prairie Coteau Lands,CONUS
+40,Northern Great Plains,CONUS
+41,Northern Lake Country,CONUS
+42,Western Till Plains,CONUS
+43,Till Plains,CONUS
+44,Ozark Highlands,CONUS
+45,Mississipi Alluvial Plains,CONUS
+46,Gulf Plains,CONUS
+47,Appalachia Bluegrass Hills,CONUS
+48,Cumberland Highlands,CONUS
+49,Central Till Plains,CONUS
+50,Central Great Lakes Uplands,CONUS
+51,Great Lakes Plains,CONUS
+52,Eastern Till Plains,CONUS
+53,Appalachia,CONUS
+54,Southern Piedmont,CONUS
+55,Southeastern Coastal Plain,CONUS
+56,Floridian Coastal Plain,CONUS
+57,Southern Appalachia,CONUS
+58,Eastern Coastal Plain,CONUS
+59,Northeastern Piedmont,CONUS
+60,Chesapeake Bay,CONUS
+61,Northern Appalachia,CONUS
+62,Allegheny Plateau,CONUS
+63,Finger Lakes,CONUS
+64,Northeastern Highlands,CONUS
+65,Connecticut River Basin and Highlands,CONUS
+66,The North Woods,CONUS
+98,Mississippi Delta,CONUS
+99,Coastal Gulf Plains,CONUS
+79,Hawaii,HI

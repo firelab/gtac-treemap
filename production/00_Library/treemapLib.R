@@ -28,7 +28,7 @@ list_of_packages <- c("glue", "this.path", "rprojroot", "digest", "terra", "tidy
                       "stringr", "stringi", "devtools", "philentropy", "skimr",
                       "data.table", "RSQLite", "sqldf", "gdalUtilities", "foreign", 
                       "gdtools", "doSNOW", "plotly", "pandoc", "rmarkdown", "knitr", 
-                      "kableExtra", "ggpubr", "cowplot", "gridExtra", "ggrepel")
+                      "kableExtra", "ggpubr", "cowplot", "gridExtra", "ggrepel", "here")
 
 # #check for packages and install if needed
 new_packages <- tryCatch(

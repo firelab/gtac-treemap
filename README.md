@@ -8,6 +8,48 @@ TreeMap provides detailed spatial information on forest characteristics includin
 
 TreeMap contains 22-band 30 x 30m resolution gridded map images for each year and study area, with each band representing an attribute derived from select Forest Inventory Analysis (FIA) data and one band representing the TreeMap ID (TM_ID). TreeMap products are the output of a Random Forest machine learning algorithm that assigns the most similar FIA plot to each pixel of gridded LANDFIRE input data. The objective is to combine the complementary strengths of detailed-but-spatially-sparse FIA data with less-detailed-but-spatially-comprehensive LANDFIRE data to produce better estimations of forest characteristics at a variety of scales.
 
+## Getting Started for Code Users
+
+This repository contains the processing code, but not the large LANDFIRE, Daymet, FIA, or generated TreeMap data needed to run it. Run scripts from the repository root so their relative paths resolve correctly.
+
+### 1. Configure local paths
+
+TreeMap production scripts require R 4.6.0 or newer. Required R packages are installed and loaded by `production/00_Library/treemapLib.R`.
+
+Provide machine-specific directories either as the environment variables `TREEMAP_HOME_DIR`, `TREEMAP_DATA_DIR`, `TREEMAP_FIA_DIR`, and optionally `TREEMAP_TMP_DIR`, or create the gitignored file `production/00_Library/setup_dirs.local.R`:
+
+```r
+home_dir <- "D:/TreeMap"
+data_dir <- "D:/TreeMap/01_Data" # optional; defaults to <home_dir>/01_Data
+FIA_dir <- "D:/TreeMap/01_Data/04_FIA"
+tmp_dir <- "D:/TreeMap/tmp"      # optional
+```
+
+Do not put credentials in the local setup file. Before running a pipeline, update its version, study area, zones, and model settings in `production/02_Target_Data_Prep/00_config.R` or `production/03_Imputation/00_config.R`.
+
+### 2. Supply the external input files
+
+Exact year- and study-area-specific paths are constructed by the configuration scripts. At minimum, the production workflow expects the following files under `home_dir`, `data_dir`, and `FIA_dir`:
+
+| Workflow | Files that must already exist |
+|---|---|
+| Target-data prep | LANDFIRE EVC, EVH, EVT, aspect, elevation, and slope rasters; annual disturbance `.tif` files; the appropriate LANDFIRE zone shapefile and all of its sidecar files; `01_Data/02_Landfire/metadata/LF_zones_all_byStudyArea.csv` (or `.rds`); the configured zonal EVT-group reclass CSV, such as `01_Data/11_EVG/zonal_evt_gp_reclass_LF2024.csv`; Daymet `prcp`, `srad`, `swe`, `tmax`, `tmin`, `vp`, and `vpd` normal rasters; and the CRS `.prj` files referenced by `targetDataProjectInputs.R`. |
+| Imputation | Completed zonal target rasters under `03_Outputs/05_Target_Rasters/<target_data_version>/masked/z##/`; `03_Outputs/06_Reference_Data/<ref_data_version>/01_X_tables_by_zone/x_table_<zone>.csv`; `03_Outputs/06_Reference_Data/v<year>/03_Raster_attributes/TM<year>_RAT_tmid.csv`; LANDFIRE zone metadata; and `<FIA_dir>/06_Coordinates/select_TREEMAP2022_2send/select_TREEMAP2022_2send.csv`. Each target zone also needs its generated `evt_gp_remap_table.csv`. |
+| Evaluation and assembly | Outputs from the preceding imputation/evaluation stage. These scripts are downstream steps and are not standalone without those generated products. |
+
+The target-data layout and stage-specific requirements are documented in `production/02_Target_Data_Prep/README.md`. Some reference-data preparation scripts still contain legacy drive-specific paths; review those scripts before running them on a new machine.
+
+### 3. Run the pipeline in order
+
+1. Build target rasters with `production/02_Target_Data_Prep/00_pipeline_runner.R`.
+2. Set `dry_run <- TRUE` in `production/03_Imputation/00_pipeline_runner.R` and run it once to check paths and inputs.
+3. If preflight succeeds, set `dry_run <- FALSE` and run imputation.
+4. Run zonal evaluation, assembly, and national evaluation only after their upstream outputs exist.
+
+### Python data-delivery scripts
+
+The scripts under `data_delivery/` are separate from the R production pipeline. They require Python, the source TreeMap TIFF/DBF or attribute TIFFs selected in each script's user-variable section, and any metadata or symbology templates used by that operation. See `data_delivery/README.md` for per-script inputs and packages. `py_requirements.txt` is an environment snapshot and contains a machine-specific GDAL wheel path; install a GDAL build compatible with the local Python version rather than expecting that path to work on another machine.
+
 ## Attributes:
 
 | Attribute | Definition | Units |

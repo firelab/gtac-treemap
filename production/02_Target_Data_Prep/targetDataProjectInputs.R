@@ -99,15 +99,6 @@ targetDataProjectInputs <- function(year_input,
   #build year list
   year_list <<- seq(start_year, end_year, 1)
   
-  # path to zone metadata
-  # relative to home_dir
-  zone_metadata_path <<- glue::glue('{data_dir}02_Landfire/metadata/LF_zones_all_byStudyArea.csv')
-  zone_metadata_rds_path <<- glue::glue('{data_dir}02_Landfire/metadata/LF_zones_all_byStudyArea.rds')
-  
-  # set path to landfire vector data
-  lf_zones_path_CONUS <- glue::glue('{data_dir}/02_Landfire/LF_zones/Landfire_zones/refreshGeoAreas_041210.shp')
-  lf_zones_path_AK <- glue::glue('{data_dir}/02_Landfire/LF_zones/Landfire_zones/alaska_mapzones.shp')
-  lf_zones_path_HI <- glue::glue('{data_dir}/02_Landfire/LF_zones/Landfire_zones/hawaii_mapzones.shp')
   
   ###################################################################################
 
@@ -161,41 +152,16 @@ targetDataProjectInputs <- function(year_input,
                     study_area = study_area,
                     data_dir = data_dir)
 
-  # Load CRS
+  # Load zones, metadata, and output CRS from repository resources
   #----------------------------------------------------#
-  
-  default_crs_name = glue::glue('lf{LF_version}_crs')
-  
-  # load lcms projections
-  lcms_crs <- terra::crs(glue::glue("{data_dir}05_LCMS/00_Supporting/lcms_crs_albers.prj"))
-  # load treemap projections
-  tm16_crs <- terra::crs(glue::glue("{data_dir}01_TreeMap2016_RDA/04_CRS/TreeMap2016_crs.prj"))
-  lf200_crs <- terra::crs(glue::glue("{home_dir}/01_Data/02_Landfire/LF_200/CRS/LF_200_crs.prj"))
-  lf220_crs <- terra::crs(glue::glue("{home_dir}/01_Data/02_Landfire/LF_220/CRS/LF_220_crs.prj"))
-  lf230_crs <- terra::crs(glue::glue("{home_dir}/01_Data/02_Landfire/LF_230/CRS/LF_230_crs.prj"))
-  lf240_crs <- terra::crs(glue::glue("{home_dir}/01_Data/02_Landfire/LF_240/CRS/LF_240_crs.prj"))
-  lf2024_crs <- terra::crs(glue::glue("{home_dir}/01_Data/02_Landfire/LF_2024/CRS/LF_2024_crs.prj"))
-  ak_crs <- terra::crs(glue::glue("{home_dir}/01_Data/02_Landfire/LF_zones/Landfire_zones/alaska_mapzones.prj"))
-  hi_crs <- terra::crs(glue::glue("{home_dir}/01_Data/02_Landfire/LF_zones/Landfire_zones/hawaii_mapzones.prj"))
-  default_crs <- eval(parse(text = default_crs_name))
-  
-  
-  #########################################################################
-  
-  #set paths to zones and projection, based on map area
-  if(study_area == "CONUS") {
-    lf_zones_path <<- lf_zones_path_CONUS
-    output_crs <<- default_crs
-    file_pattern <<- "US"
-  } else if(study_area == "AK") {
-    lf_zones_path <<- lf_zones_path_AK
-    output_crs <<- ak_crs
-    file_pattern <<- study_area
-  } else if(study_area == "HI") {
-    lf_zones_path <<- lf_zones_path_HI
-    output_crs <<- hi_crs
-    file_pattern <<- study_area
-  } else {message("enter a valid field for 'study_area'. Options are: 'CONUS', 'HI', 'AK'")}
+
+  zone_inputs <- load_zones(study_area = study_area)
+
+  lf_zones_path <<- zone_inputs$lf_zones_path
+  zone_metadata_path <<- zone_inputs$zone_metadata_path
+  zone_metadata_rds_path <<- zone_inputs$zone_metadata_rds_path
+  output_crs <<- load_crs(study_area = study_area, crs_version = LF_version)
+  file_pattern <<- if (study_area == "CONUS") "US" else study_area
   
   # Build full path to zonal EVT GP reclassifications
   zonal_evt_gp_reclass_path <<- glue::glue("{home_dir}/{zonal_evt_gp_reclass_path_base}")
